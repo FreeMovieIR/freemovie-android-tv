@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.FreeMovieTV" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#020617</item>
+        <item name="android:colorBackground">#020617</item>
+    </style>
+</resources>

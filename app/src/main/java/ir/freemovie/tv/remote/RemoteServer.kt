@@ -1,0 +1,389 @@
+package ir.freemovie.tv.remote
+
+import android.content.Context
+import android.media.AudioManager
+import android.os.Build
+import ir.freemovie.tv.core.model.Title
+import ir.freemovie.tv.core.model.TitleType
+import ir.freemovie.tv.core.network.AppResult
+import ir.freemovie.tv.data.CatalogRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.BufferedInputStream
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+
+class RemoteServer(
+    private val context: Context,
+    private val auth: RemoteAuth,
+    private val catalogRepository: CatalogRepository,
+    private val tvName: String = "FreeMovie TV",
+) {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    @Volatile
+    private var serverSocket: ServerSocket? = null
+    private var acceptJob: Job? = null
+
+    @Volatile
+    var port: Int = DEFAULT_PORT
+        private set
+
+    val isRunning: Boolean
+        get() = serverSocket?.let { !it.isClosed } == true
+
+    fun start(preferredPort: Int = DEFAULT_PORT): Int {
+        if (isRunning) return port
+        val socket = bindSocket(preferredPort)
+        serverSocket = socket
+        port = socket.localPort
+
+        acceptJob = scope.launch {
+            while (isActive && !socket.isClosed) {
+                val client = runCatching { socket.accept() }.getOrNull() ?: break
+                launch { handleClient(client) }
+            }
+        }
+        return port
+    }
+
+    fun stop() {
+        acceptJob?.cancel()
+        acceptJob = null
+        runCatching { serverSocket?.close() }
+        serverSocket = null
+    }
+
+    private fun bindSocket(preferredPort: Int): ServerSocket {
+        return runCatching {
+            ServerSocket().apply {
+                reuseAddress = true
+                bind(InetSocketAddress(preferredPort))
+            }
+        }.getOrElse {
+            ServerSocket().apply {
+                reuseAddress = true
+                bind(InetSocketAddress(0))
+            }
+        }
+    }
+
+    private suspend fun handleClient(socket: Socket) {
+        socket.use { s ->
+            runCatching {
+                s.soTimeout = 10_000
+                val input = BufferedInputStream(s.getInputStream())
+                val req = try {
+                    RemoteHttpParser.readRequest(input)
+                } catch (_: IllegalArgumentException) {
+                    writeResponse(s, HttpResponse.json(413, json.encodeToString(RemoteErrorResponse(error = "payload_too_large"))))
+                    return
+                } ?: return
+
+                val response = route(req)
+                writeResponse(s, response)
+            }
+        }
+    }
+
+    private suspend fun route(req: ParsedHttpRequest): HttpResponse {
+        if (req.method == "OPTIONS") return HttpResponse.noContent()
+
+        if (req.method == "GET" && (req.path == "/" || req.path == "/index.html")) {
+            return HttpResponse.html(RemoteWebFallback.buildHtml(tvName))
+        }
+
+        if (req.method == "GET" && req.path == "/api/v1/health") {
+            return HttpResponse.json(200, json.encodeToString(RemoteHealthResponse(name = tvName)))
+        }
+
+        if (req.method == "POST" && req.path == "/api/v1/pair") {
+            val body = runCatching { json.decodeFromString<RemotePairRequest>(req.body) }.getOrNull()
+                ?: return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_json")))
+            val token = auth.pair(body.pin, body.deviceName)
+                ?: return HttpResponse.json(401, json.encodeToString(RemotePairResponse(ok = false, error = "invalid_pin")))
+            RemoteCommandBus.updateStatus(
+                RemoteCommandBus.status.value.copy(pairedCount = auth.pairedCount),
+            )
+            return HttpResponse.json(200, json.encodeToString(RemotePairResponse(ok = true, token = token, tvName = tvName)))
+        }
+
+        // Everything below requires pairing token
+        val token = req.header("X-FM-Token") ?: req.queryParams["token"]
+        if (!auth.isAuthorized(token)) {
+            return HttpResponse.json(401, json.encodeToString(RemoteErrorResponse(error = "unauthorized")))
+        }
+
+        return when {
+            req.method == "GET" && req.path == "/api/v1/state" -> handleGetState()
+            req.method == "POST" && req.path == "/api/v1/dpad" -> handleDpad(req)
+            req.method == "POST" && req.path == "/api/v1/navigate" -> handleNavigate(req)
+            req.method == "POST" && req.path == "/api/v1/text" -> handleText(req)
+            req.method == "POST" && req.path == "/api/v1/subtitle" -> handleSubtitleUpload(req)
+            req.method == "POST" && req.path == "/api/v1/playback" -> handlePlayback(req)
+            req.method == "POST" && req.path == "/api/v1/cast" -> handleCast(req)
+            req.method == "GET" && req.path == "/api/v1/queue" -> HttpResponse.json(200, json.encodeToString(RemoteQueueResponse(ok = true, items = RemoteCommandBus.queue.value)))
+            req.method == "POST" && req.path == "/api/v1/queue" -> handleQueueModify(req)
+            req.method == "GET" && req.path == "/api/v1/catalog/trending" -> handleTrending()
+            req.method == "GET" && req.path == "/api/v1/catalog/search" -> handleSearch(req)
+            req.method == "GET" && req.path == "/api/v1/catalog/links" -> handleLinks(req)
+            else -> HttpResponse.json(404, json.encodeToString(RemoteErrorResponse(error = "not_found")))
+        }
+    }
+
+    private fun handleGetState(): HttpResponse {
+        val vol = audioManager?.getStreamVolume(AudioManager.STREAM_MUSIC) ?: 0
+        val maxVol = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC)?.coerceAtLeast(1) ?: 15
+        val muted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            audioManager?.isStreamMute(AudioManager.STREAM_MUSIC) ?: (vol == 0)
+        } else {
+            vol == 0
+        }
+        val state = RemoteStateResponse(
+            ok = true,
+            tvName = tvName,
+            route = RemoteCommandBus.currentRoute.value,
+            volume = vol,
+            maxVolume = maxVol,
+            isMuted = muted,
+            nowPlaying = RemoteCommandBus.nowPlaying.value,
+            queue = RemoteCommandBus.queue.value,
+            appVersion = ir.freemovie.tv.BuildConfig.VERSION_NAME,
+        )
+        return HttpResponse.json(200, json.encodeToString(state))
+    }
+
+    private fun handleDpad(req: ParsedHttpRequest): HttpResponse {
+        val body = runCatching { json.decodeFromString<RemoteDpadRequest>(req.body) }.getOrNull()
+            ?: return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_json")))
+        val key = body.key.trim().lowercase()
+        if (key !in VALID_DPAD_KEYS) {
+            return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_key")))
+        }
+        RemoteCommandBus.emit(RemoteUiEvent.Dpad(key))
+        return HttpResponse.json(200, json.encodeToString(RemoteOkResponse()))
+    }
+
+    private fun handleNavigate(req: ParsedHttpRequest): HttpResponse {
+        val body = runCatching { json.decodeFromString<RemoteNavigateRequest>(req.body) }.getOrNull()
+            ?: return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_json")))
+        val route = body.route.trim().lowercase()
+        if (route !in VALID_ROUTES) {
+            return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_route")))
+        }
+        RemoteCommandBus.emit(RemoteUiEvent.Navigate(route))
+        return HttpResponse.json(200, json.encodeToString(RemoteOkResponse()))
+    }
+
+    private fun handleText(req: ParsedHttpRequest): HttpResponse {
+        val body = runCatching { json.decodeFromString<RemoteTextRequest>(req.body) }.getOrNull()
+            ?: return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_json")))
+        RemoteCommandBus.emit(RemoteUiEvent.TextInput(body.text.take(200), body.submit, body.keyAction?.lowercase()))
+        return HttpResponse.json(200, json.encodeToString(RemoteOkResponse()))
+    }
+
+    private fun handleSubtitleUpload(req: ParsedHttpRequest): HttpResponse {
+        val body = runCatching { json.decodeFromString<RemoteSubtitleUploadRequest>(req.body) }.getOrNull()
+            ?: return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_json")))
+        if (body.content.isBlank()) {
+            return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "empty_subtitle")))
+        }
+        val safeName = body.name.trim().ifBlank { "remote.srt" }.take(80)
+        val safeSlot = if (body.slot.equals("secondary", ignoreCase = true)) "secondary" else "primary"
+        RemoteCommandBus.emit(RemoteUiEvent.SubtitleUpload(safeName, body.content, safeSlot))
+        return HttpResponse.json(200, json.encodeToString(RemoteOkResponse(message = safeName)))
+    }
+
+    private fun handleQueueModify(req: ParsedHttpRequest): HttpResponse {
+        val body = runCatching { json.decodeFromString<RemoteQueueModifyRequest>(req.body) }.getOrNull()
+            ?: return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_json")))
+        when (body.action.lowercase()) {
+            "add" -> body.item?.let { RemoteCommandBus.addToQueue(it) }
+            "remove" -> if (body.id.isNotBlank()) RemoteCommandBus.removeFromQueue(body.id)
+            "clear" -> RemoteCommandBus.clearQueue()
+            "play_next" -> {
+                val next = RemoteCommandBus.popNextQueueItem()
+                if (next != null) {
+                    RemoteCommandBus.emit(
+                        RemoteUiEvent.Cast(
+                            RemoteCastRequest(
+                                type = next.type,
+                                tmdbId = next.tmdbId,
+                                title = next.title,
+                                url = next.url,
+                                season = next.season,
+                                episode = next.episode,
+                            ),
+                        ),
+                    )
+                }
+            }
+        }
+        return HttpResponse.json(200, json.encodeToString(RemoteQueueResponse(ok = true, items = RemoteCommandBus.queue.value)))
+    }
+
+    private fun handlePlayback(req: ParsedHttpRequest): HttpResponse {
+        val body = runCatching { json.decodeFromString<RemotePlaybackRequest>(req.body) }.getOrNull()
+            ?: return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_json")))
+        val action = body.action.trim().lowercase()
+        when (action) {
+            "volume_up" -> audioManager?.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+            "volume_down" -> audioManager?.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+            "mute_toggle" -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    audioManager?.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI)
+                } else {
+                    audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, 0, AudioManager.FLAG_SHOW_UI)
+                }
+            }
+            "volume_set" -> {
+                val targetPct = body.valueInt?.coerceIn(0, 100)
+                    ?: return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "missing_volume")))
+                val maxVol = audioManager?.getStreamMaxVolume(AudioManager.STREAM_MUSIC) ?: 15
+                val target = kotlin.math.round((targetPct / 100f) * maxVol).toInt().coerceIn(0, maxVol)
+                audioManager?.setStreamVolume(AudioManager.STREAM_MUSIC, target, AudioManager.FLAG_SHOW_UI)
+            }
+            else -> RemoteCommandBus.emit(RemoteUiEvent.Playback(body.copy(action = action)))
+        }
+        return HttpResponse.json(200, json.encodeToString(RemoteOkResponse()))
+    }
+
+    private fun handleCast(req: ParsedHttpRequest): HttpResponse {
+        val body = runCatching { json.decodeFromString<RemoteCastRequest>(req.body) }.getOrNull()
+            ?: return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_json")))
+        val hasUrl = body.url.isNotBlank() && (body.url.startsWith("http://") || body.url.startsWith("https://"))
+        val hasTitle = body.tmdbId > 0
+        if (!hasUrl && !hasTitle) {
+            return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_cast_target")))
+        }
+        RemoteCommandBus.emit(RemoteUiEvent.Cast(body))
+        return HttpResponse.json(200, json.encodeToString(RemoteOkResponse()))
+    }
+
+    private suspend fun handleTrending(): HttpResponse {
+        return when (val res = catalogRepository.loadHomeCatalog(forceRefresh = false)) {
+            is AppResult.Success -> {
+                val items = (res.data.trendingMovies + res.data.trendingTv + res.data.nowPlaying)
+                    .distinctBy { it.key }
+                    .take(40)
+                    .map { it.toRemoteDto() }
+                HttpResponse.json(200, json.encodeToString(RemoteCatalogResponse(ok = true, items = items)))
+            }
+            is AppResult.Failure -> {
+                val fallback = catalogRepository.getRecentCachedTitles(40).map { it.toRemoteDto() }
+                HttpResponse.json(
+                    200,
+                    json.encodeToString(RemoteCatalogResponse(ok = fallback.isNotEmpty(), items = fallback, error = if (fallback.isEmpty()) "unavailable" else "")),
+                )
+            }
+        }
+    }
+
+    private suspend fun handleSearch(req: ParsedHttpRequest): HttpResponse {
+        val q = req.queryParams["q"].orEmpty().trim()
+        if (q.length < 2) {
+            return HttpResponse.json(200, json.encodeToString(RemoteCatalogResponse(ok = true, items = emptyList())))
+        }
+        return when (val res = catalogRepository.search(q)) {
+            is AppResult.Success -> {
+                HttpResponse.json(200, json.encodeToString(RemoteCatalogResponse(ok = true, items = res.data.map { it.toRemoteDto() })))
+            }
+            is AppResult.Failure -> {
+                HttpResponse.json(200, json.encodeToString(RemoteCatalogResponse(ok = false, error = "search_failed")))
+            }
+        }
+    }
+
+    private suspend fun handleLinks(req: ParsedHttpRequest): HttpResponse {
+        val typeRaw = req.queryParams["type"].orEmpty().lowercase()
+        val type = if (typeRaw == "tv") TitleType.TV else TitleType.MOVIE
+        val tmdbId = req.queryParams["tmdbId"]?.toIntOrNull()?.takeIf { it > 0 }
+            ?: return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_tmdb_id")))
+
+        return when (val res = catalogRepository.loadTitleDetails(type, tmdbId, forceRefreshLinks = false)) {
+            is AppResult.Success -> {
+                val bundle = res.data
+                val links = bundle.links.map {
+                    RemoteLinkDto(quality = it.quality, hint = it.hint.orEmpty(), size = it.size, url = it.url)
+                }
+                val seasons = bundle.seasons.map { s ->
+                    RemoteSeasonDto(
+                        number = s.seasonNumber,
+                        episodes = s.episodes.map { ep ->
+                            RemoteEpisodeDto(
+                                number = ep.number,
+                                title = ep.name,
+                                links = ep.url?.takeIf { it.isNotBlank() }?.let { epUrl ->
+                                    listOf(
+                                        RemoteLinkDto(
+                                            quality = "auto",
+                                            hint = "",
+                                            size = ep.size,
+                                            url = epUrl,
+                                        ),
+                                    )
+                                }.orEmpty(),
+                            )
+                        },
+                    )
+                }
+                HttpResponse.json(
+                    200,
+                    json.encodeToString(
+                        RemoteLinksResponse(
+                            ok = true,
+                            tmdbId = tmdbId,
+                            type = type.name.lowercase(),
+                            title = bundle.title.title,
+                            links = links,
+                            seasons = seasons,
+                        ),
+                    ),
+                )
+            }
+            is AppResult.Failure -> {
+                HttpResponse.json(
+                    200,
+                    json.encodeToString(RemoteLinksResponse(ok = false, tmdbId = tmdbId, type = type.name.lowercase(), error = "links_unavailable")),
+                )
+            }
+        }
+    }
+
+    private fun Title.toRemoteDto(): RemoteTitleDto = RemoteTitleDto(
+        tmdbId = tmdbId,
+        type = type.name.lowercase(),
+        title = title,
+        titleEn = titleEn,
+        year = year,
+        rating = rating,
+        overview = overview,
+        posterUrl = posterPath?.let { catalogRepository.config.posterUrl(it) },
+        backdropUrl = backdropPath?.let { catalogRepository.config.backdropUrl(it) },
+    )
+
+    private fun writeResponse(socket: Socket, response: HttpResponse) {
+        val out = socket.getOutputStream()
+        out.write(response.toByteArray())
+        out.flush()
+    }
+
+    companion object {
+        const val DEFAULT_PORT = 8765
+        private val VALID_DPAD_KEYS = setOf("up", "down", "left", "right", "ok", "back", "home", "menu")
+        private val VALID_ROUTES = setOf("home", "search", "library", "downloads", "settings", "roulette", "passport")
+    }
+}

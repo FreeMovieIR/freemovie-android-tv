@@ -1,32 +1,27 @@
-name: Build Flutter APK
+name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [ main, "001-tv-app" ]
+  pull_request:
+    branches: [ main ]
 
 jobs:
-  build:
+  build-and-test:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          channel: "master"
-          cache: true
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Build APK
-        run: flutter build apk --dart-define="TMDB_BASE_URL=${{ secrets.TMDB_BASE_URL }}" --dart-define="TMDB_API_KEY=${{ secrets.TMDB_API_KEY }}" --dart-define="OMDB_BASE_URL=${{ secrets.OMDB_BASE_URL }}" --dart-define="OMDB_API_KEY=${{ secrets.OMDB_API_KEY }}"
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: FreeMovie-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build Debug APK & Run Unit Tests
+        run: |
+          if [ -x ./gradlew ]; then
+            ./gradlew assembleDebug testDebugUnitTest :core:model:test --no-daemon
+          else
+            gradle assembleDebug testDebugUnitTest :core:model:test --no-daemon
+          fi
+      - name: Check SC-006 (No Provider Name Leak)
+        run: bash scripts/check-apk-sources.sh app/build/outputs/apk/debug/app-debug.apk

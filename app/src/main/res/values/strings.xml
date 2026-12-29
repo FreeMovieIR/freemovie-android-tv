@@ -1,0 +1,264 @@
+<resources>
+    <string name="app_name">فیری مووی</string>
+    <string name="app_tagline">آزاد، متن‌باز، بدون تبلیغ و همیشه رایگان</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">خانه</string>
+    <string name="nav_search">جستجو</string>
+    <string name="nav_library">لیست من</string>
+    <string name="nav_downloads">دانلودها</string>
+    <string name="nav_settings">تنظیمات</string>
+
+    <!-- Home -->
+    <string name="home_loading">در حال بارگذاری کاتالوگ…</string>
+    <string name="home_continue_watching">ادامه تماشا</string>
+    <string name="home_trending_movies">ترند فیلم</string>
+    <string name="home_trending_tv">ترند سریال</string>
+    <string name="home_now_playing">در حال اکران</string>
+    <string name="row_trending_movies">ترند فیلم</string>
+    <string name="row_trending_tv">ترند سریال</string>
+    <string name="row_now_playing">در حال اکران</string>
+    <string name="row_continue_watching">ادامه تماشا</string>
+    <string name="row_latest_hero">پیشنهاد ویژه</string>
+    <string name="type_movie">فیلم</string>
+    <string name="type_tv">سریال</string>
+    <string name="action_details">جزئیات و لینک‌ها</string>
+    <string name="home_empty_title">محتوایی برای نمایش وجود ندارد</string>
+    <string name="empty_catalog">عنوانی برای نمایش موجود نیست</string>
+    <string name="home_not_configured">کلید اتصال کاتالوگ تنظیم نشده است</string>
+    <string name="offline_banner">آفلاین — داده‌های ذخیره‌شده</string>
+    <string name="error_load_catalog">مشکل در دریافت کاتالوگ</string>
+    <string name="error_network">مشکل در دریافت اطلاعات</string>
+    <string name="retry">تلاش دوباره</string>
+    <string name="refresh">تازه‌سازی</string>
+
+    <!-- Detail -->
+    <string name="detail_loading">در حال بارگذاری جزئیات…</string>
+    <string name="detail_play">تماشا</string>
+    <string name="detail_download">دانلود</string>
+    <string name="detail_add_to_list">افزودن به لیست من</string>
+    <string name="detail_remove_from_list">حذف از لیست من</string>
+    <string name="detail_links_title">لینک‌های مستقیم</string>
+    <string name="detail_seasons_title">فصل‌ها و قسمت‌ها</string>
+    <string name="detail_season_label">فصل %1$s</string>
+    <string name="detail_episode_label">قسمت %1$s</string>
+    <string name="detail_runtime_minutes">%1$s دقیقه</string>
+    <string name="empty_links">هنوز لینکی برای این عنوان منتشر نشده</string>
+    <string name="expired_link">لینک منقضی شده — صفحه را تازه‌سازی کنید</string>
+
+    <!-- Player -->
+    <string name="player_play">پخش</string>
+    <string name="player_pause">توقف</string>
+    <string name="player_back_10">۱۰ ثانیه عقب</string>
+    <string name="player_forward_10">۱۰ ثانیه جلو</string>
+    <string name="player_external">پلیر خارجی</string>
+    <string name="player_subtitles_on">زیرنویس روشن</string>
+    <string name="player_subtitles_off">زیرنویس خاموش</string>
+    <string name="player_subtitles_title">زیرنویس</string>
+    <string name="player_subtitles_none">زیرنویس داخلی پیدا نشد</string>
+    <string name="player_audio_title">صدا</string>
+    <string name="player_audio_default">صدا پیش‌فرض</string>
+    <string name="player_speed_title">سرعت پخش</string>
+    <string name="player_aspect_title">نسبت تصویر</string>
+    <string name="player_aspect_fit">تناسب اصلی</string>
+    <string name="player_aspect_zoom">تمام‌صفحه</string>
+    <string name="player_aspect_fill">کشیده</string>
+    <string name="player_buffering">در حال بارگذاری ویدیو…</string>
+    <string name="player_paused_badge">متوقف شده</string>
+    <string name="player_resume_prompt">ادامه تماشا از %1$s</string>
+    <string name="player_resume_action">ادامه پخش</string>
+    <string name="player_start_over">از ابتدا</string>
+    <string name="player_ended_title">پخش به پایان رسید</string>
+    <string name="player_replay">پخش مجدد</string>
+    <string name="player_back">بازگشت</string>
+    <string name="player_seek_hint">چپ و راست برای جابه‌جایی</string>
+    <string name="player_error">خطا در پخش ویدیو</string>
+    <string name="player_error_network">اتصال اینترنت قطع است یا سرور پاسخ نمی‌دهد</string>
+    <string name="player_error_not_found">لینک ویدیو در دسترس نیست یا منقضی شده</string>
+    <string name="player_error_format">این قالب ویدیو در پلیر داخلی پشتیبانی نمی‌شود</string>
+    <string name="player_close">بستن</string>
+    <string name="player_off">خاموش</string>
+    <string name="player_remaining">-%1$s</string>
+    <string name="player_finish_at">پایان %1$s</string>
+    <string name="player_next_episode">قسمت بعدی</string>
+    <string name="player_episodes_title">قسمت‌ها</string>
+    <string name="player_next_countdown">پخش قسمت بعدی تا %1$s ثانیه</string>
+    <string name="player_play_now">پخش همین حالا</string>
+    <string name="player_cancel">لغو</string>
+    <string name="player_sub_style_title">ظاهر زیرنویس</string>
+    <string name="player_sub_size_label">اندازه</string>
+    <string name="player_sub_size_small">کوچک</string>
+    <string name="player_sub_size_medium">متوسط</string>
+    <string name="player_sub_size_large">بزرگ</string>
+    <string name="player_sub_size_xlarge">خیلی بزرگ</string>
+    <string name="player_sub_bg_label">پس‌زمینه</string>
+    <string name="player_sub_bg_none">شفاف</string>
+    <string name="player_sub_bg_semi">نیمه‌شفاف</string>
+    <string name="player_sub_bg_solid">مشکی کامل</string>
+    <string name="player_sub_color_label">رنگ متن</string>
+    <string name="player_sub_color_white">سفید</string>
+    <string name="player_sub_color_amber">زرد سینمایی</string>
+    <string name="player_sleep_title">تایمر خواب</string>
+    <string name="player_sleep_minutes">%1$s دقیقه</string>
+    <string name="player_sleep_triggered">پخش توسط تایمر خواب متوقف شد</string>
+    <string name="player_sleep_badge">خواب %1$s</string>
+    <string name="player_info_title">اطلاعات ویدیو</string>
+    <string name="player_info_resolution">وضوح تصویر</string>
+    <string name="player_info_video_codec">کدک ویدیو</string>
+    <string name="player_info_fps">نرخ فریم</string>
+    <string name="player_info_audio_codec">کدک صدا</string>
+    <string name="player_info_channels">کانال صدا</string>
+    <string name="player_info_buffer">بافر جلوتر</string>
+    <string name="player_info_seconds">%1$s ثانیه</string>
+    <string name="player_now_playing_ep">در حال پخش</string>
+    <string name="player_quality_title">کیفیت پخش</string>
+    <string name="player_sub_load_file">افزودن فایل SRT / VTT</string>
+    <string name="player_sub_external_loaded">زیرنویس خارجی: %1$s</string>
+    <string name="player_sub_external_clear">حذف زیرنویس خارجی</string>
+    <string name="player_sub_delay_label">تأخیر زیرنویس</string>
+    <string name="player_sub_margin_label">فاصله از پایین</string>
+    <string name="player_sub_margin_value">%1$s٪</string>
+    <string name="player_audio_boost_label">تقویت صدا (دیالوگ)</string>
+    <string name="player_audio_boost_db">+%1$s dB</string>
+    <string name="player_skip_intro">رد کردن تیتراژ (+۸۵ث)</string>
+    <string name="player_bookmarks_title">نشانه‌ها</string>
+    <string name="player_bookmark_add">نشانه‌گذاری این لحظه</string>
+    <string name="player_bookmarks_empty">هنوز نشانه‌ای ثبت نشده است</string>
+    <string name="player_bookmark_saved">نشانه در %1$s ذخیره شد</string>
+    <string name="player_reconnecting">تلاش مجدد اتصال (%1$s از %2$s)…</string>
+    <string name="player_decoder_fallback">دکودر کمکی فعال است</string>
+    <string name="player_percent_badge">%1$s٪</string>
+
+    <!-- Search -->
+    <string name="search_hint">جستجوی فیلم یا سریال (فارسی یا انگلیسی)</string>
+    <string name="search_loading">در حال جستجو…</string>
+    <string name="search_recent">جستجوهای اخیر</string>
+    <string name="search_clear_history">پاک کردن تاریخچه</string>
+    <string name="empty_search">چیزی پیدا نشد</string>
+    <string name="empty_search_hint">عنوان انگلیسی فیلم یا سریال را هم امتحان کنید</string>
+
+    <!-- Library -->
+    <string name="library_my_list">لیست من</string>
+    <string name="library_history">تاریخچه تماشا</string>
+    <string name="library_empty_list">لیست من خالی است</string>
+    <string name="library_empty_history">هنوز عنوانی تماشا نکرده‌اید</string>
+    <string name="library_remove">حذف</string>
+
+    <!-- Downloads -->
+    <string name="downloads_title">مدیریت دانلودها</string>
+    <string name="downloads_empty">هنوز دانلودی ثبت نشده است</string>
+    <string name="downloads_pause">توقف</string>
+    <string name="downloads_resume">ادامه</string>
+    <string name="downloads_delete">حذف</string>
+    <string name="downloads_play_offline">پخش آفلاین</string>
+    <string name="downloads_state_queued">در صف</string>
+    <string name="downloads_state_running">در حال دانلود</string>
+    <string name="downloads_state_paused">متوقف‌شده</string>
+    <string name="downloads_state_done">تکمیل‌شده</string>
+    <string name="downloads_state_failed">ناموفق</string>
+    <string name="insufficient_storage">فضای کافی نیست</string>
+    <string name="download_started">دانلود به صف اضافه شد</string>
+
+    <!-- Settings -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_quality">کیفیت ترجیحی</string>
+    <string name="settings_autoplay">پخش خودکار قسمت بعد</string>
+    <string name="settings_subtitles">نمایش پیش‌فرض زیرنویس</string>
+    <string name="settings_wifi_only">دانلود فقط با وای‌فای</string>
+    <string name="settings_about_title">درباره فیری مووی تی‌وی</string>
+    <string name="settings_about_body">نسخه ۰.۱.۰ — اپلیکیشن آزاد و متن‌باز Android TV بدون حساب کاربری، بدون تبلیغات و بدون ردیابی.</string>
+    <string name="settings_on">روشن</string>
+    <string name="settings_off">خاموش</string>
+
+    <!-- TV Home Screen Channels -->
+    <string name="tv_channel_featured_title">فیری مووی — جدیدترین و ترندها</string>
+    <string name="tv_channel_featured_desc">جدیدترین فیلم‌ها و ترندترین فیلم و سریال‌های روز با دسترسی سریع از صفحه اصلی تلویزیون</string>
+    <string name="tv_channel_series_title">فیری مووی — سریال‌های ترند</string>
+    <string name="tv_channel_series_desc">محبوب‌ترین و داغ‌ترین سریال‌های در حال پخش</string>
+
+    <!-- Cinephile Suite -->
+    <string name="nav_roulette">امشب چی ببینم؟</string>
+    <string name="nav_passport">سینماپاس</string>
+
+    <string name="roulette_title">امشب چی ببینم؟</string>
+    <string name="roulette_subtitle">حال‌وهوا، زمان و سطح امتیاز را انتخاب کن تا ۳ پیشنهاد دقیق بگیری</string>
+    <string name="roulette_step_mood">حال‌وهوا</string>
+    <string name="roulette_step_runtime">مدت‌زمان</string>
+    <string name="roulette_step_rating">حداقل امتیاز</string>
+    <string name="roulette_spin">پیشنهاد بده</string>
+    <string name="roulette_spin_again">دوباره بچرخان</string>
+    <string name="roulette_spinning">در حال انتخاب بهترین گزینه‌ها…</string>
+    <string name="roulette_offline_note">پیشنهاد از روی کاتالوگ ذخیره‌شده (آفلاین)</string>
+    <string name="roulette_results_title">پیشنهادهای امشب تو</string>
+
+    <string name="passport_title">سینماپاس آفلاین</string>
+    <string name="passport_privacy_note">تمام آمار فقط روی دستگاه خودت محاسبه می‌شود — بدون اکانت و بدون ردیابی</string>
+    <string name="passport_export_png">ذخیره کارت پوستر</string>
+    <string name="passport_export_success">کارت با موفقیت ذخیره شد: %1$s</string>
+    <string name="passport_export_failed">ذخیره تصویر ناموفق بود</string>
+    <string name="passport_archetype_label">تیپ سینمایی تو</string>
+    <string name="passport_stat_hours">ساعت تماشا</string>
+    <string name="passport_stat_completed">کامل‌شده</string>
+    <string name="passport_stat_in_progress">در حال تماشا</string>
+    <string name="passport_stat_list">در لیست من</string>
+    <string name="passport_top_genres">ژانرهای محبوب</string>
+    <string name="passport_top_decades">دهه‌های برتر</string>
+    <string name="passport_no_data">با تماشای فیلم‌های بیشتر تکمیل می‌شود</string>
+
+    <string name="detail_cast_title">بازیگران</string>
+    <string name="detail_director_label">کارگردان: %1$s</string>
+    <string name="detail_collection_title">مجموعه %1$s</string>
+    <string name="detail_collection_progress">%1$s از %2$s دیده شده</string>
+    <string name="detail_more_from_director">فیلم‌های دیگر از %1$s</string>
+    <string name="detail_watched_badge">دیده‌شده</string>
+
+    <string name="player_xray_title">اکس‌ری فیلم</string>
+    <string name="player_xray_button">اکس‌ری</string>
+    <string name="player_xray_cast">بازیگران اصلی</string>
+    <string name="player_xray_empty">اطلاعات تکمیلی برای این عنوان در دسترس نیست</string>
+    <string name="player_sub_dual_load">زیرنویس دوم (دوزبانه)</string>
+    <string name="player_sub_dual_loaded">زیرنویس دوم: %1$s</string>
+    <string name="player_sub_dual_clear">حذف زیرنویس دوم</string>
+
+    <!-- Remote Companion -->
+    <string name="settings_remote_title">ریموت گوشی (شبکه محلی)</string>
+    <string name="settings_remote_address">آدرس: %1$s</string>
+    <string name="settings_remote_pin">کد اتصال ۶ رقمی: %1$s</string>
+    <string name="settings_remote_paired">دستگاه متصل: %1$d</string>
+    <string name="settings_remote_regenerate">تولید کد جدید</string>
+    <string name="settings_remote_intro_button">معرفی و دانلود اپ ریموت</string>
+    <string name="settings_remote_stopped">ریموت خاموش است</string>
+    <string name="settings_remote_no_ip">در حال دریافت آدرس شبکه…</string>
+    <string name="settings_remote_hint">اپ ریموت فیری مووی را روی گوشی باز کنید یا آدرس بالا را در مرورگر گوشی وارد کنید.</string>
+
+    <!-- Remote App Intro Screen -->
+    <string name="remote_intro_badge">آزاد، متن‌باز و همیشه رایگان</string>
+    <string name="remote_intro_title">اپلیکیشن ریموت فیری مووی</string>
+    <string name="remote_intro_subtitle">کنترل کامل تلویزیون و اندروید باکس از روی گوشی موبایل — سریع، ساده و بدون تبلیغات</string>
+    <string name="remote_intro_feat_search_title">جستجو و تایپ سریع</string>
+    <string name="remote_intro_feat_search_desc">نام فیلم و سریال را با کیبورد گوشی تایپ کن و بدون دردسر ریموت فیزیکی جستجو کن.</string>
+    <string name="remote_intro_feat_dpad_title">کنترل پخش و D-Pad</string>
+    <string name="remote_intro_feat_dpad_desc">ناوبری جهت‌دار، پخش و توقف، پرش ۱۰ ثانیه‌ای و کنترل کامل پلیر از روی گوشی.</string>
+    <string name="remote_intro_feat_pair_title">اتصال آنی با QR کد</string>
+    <string name="remote_intro_feat_pair_desc">کشف خودکار در شبکه وای‌فای محلی و جفت‌سازی امن با کد ۶ رقمی.</string>
+    <string name="remote_intro_feat_sub_title">ارسال زیرنویس و لینک</string>
+    <string name="remote_intro_feat_sub_desc">آپلود مستقیم فایل زیرنویس SRT/VTT و ارسال لینک پخش به تلویزیون.</string>
+    <string name="remote_intro_qr_title">اسکن برای دانلود اپلیکیشن</string>
+    <string name="remote_intro_qr_desc">دوربین گوشی خود را روی کد بالا بگیرید تا صفحه دانلود رسمی در گیت‌هاب باز شود.</string>
+    <string name="remote_intro_qr_label">QR کد دانلود FreeMovie Remote</string>
+    <string name="remote_intro_back">بازگشت</string>
+
+    <!-- Weekly GitHub Updates -->
+    <string name="update_banner_title">نسخه جدید %1$s آماده است</string>
+    <string name="update_banner_subtitle">بررسی هفتگی از گیت‌هاب · برای نصب کلیک کنید یا تا هفته بعد ببندید</string>
+    <string name="update_install_action">نصب نسخه جدید</string>
+    <string name="update_later_action">بعداً</string>
+    <string name="settings_update_title">بروزرسانی برنامه</string>
+    <string name="settings_update_current">نسخه فعلی: %1$s</string>
+    <string name="settings_update_check">بررسی نسخه جدید</string>
+    <string name="settings_update_checking">در حال بررسی گیت‌هاب…</string>
+    <string name="settings_update_up_to_date">برنامه به‌روز است</string>
+    <string name="settings_update_available">نسخه جدید %1$s موجود است</string>
+    <string name="settings_update_failed">بررسی ناموفق بود — اتصال اینترنت را بررسی کنید</string>
+    <string name="settings_update_weekly_note">بررسی خودکار هفته‌ای یک‌بار انجام می‌شود و مزاحم تماشا نمی‌شود.</string>
+</resources>
