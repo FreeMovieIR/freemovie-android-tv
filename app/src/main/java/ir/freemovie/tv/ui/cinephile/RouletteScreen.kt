@@ -179,7 +179,7 @@ fun RouletteScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = FmSpacing.SafeHorizontal, vertical = FmSpacing.SafeVertical),
+                .padding(horizontal = FmSpacing.horizontalSafe(), vertical = FmSpacing.verticalSafe()),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item {

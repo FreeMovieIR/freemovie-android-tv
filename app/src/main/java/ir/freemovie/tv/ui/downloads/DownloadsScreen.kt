@@ -47,7 +47,7 @@ fun DownloadsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(FmColors.Background)
-            .padding(horizontal = FmSpacing.SafeHorizontal, vertical = FmSpacing.SafeVertical),
+            .padding(horizontal = FmSpacing.horizontalSafe(), vertical = FmSpacing.verticalSafe()),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Text(

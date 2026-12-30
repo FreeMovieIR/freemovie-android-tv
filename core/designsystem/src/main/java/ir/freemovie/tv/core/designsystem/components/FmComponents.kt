@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -34,18 +36,28 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import ir.freemovie.tv.core.designsystem.theme.FmColors
+import ir.freemovie.tv.core.designsystem.theme.LocalCompactLayout
 
 object FmSpacing {
     val SafeHorizontal: Dp = 48.dp
     val SafeVertical: Dp = 28.dp
+    val MobileHorizontal: Dp = 16.dp
+    val MobileVertical: Dp = 14.dp
     val CardRadius: Dp = 14.dp
     val FocusBorderWidth: Dp = 2.5.dp
+
+    @Composable
+    fun horizontalSafe(): Dp = if (LocalCompactLayout.current) MobileHorizontal else SafeHorizontal
+
+    @Composable
+    fun verticalSafe(): Dp = if (LocalCompactLayout.current) MobileVertical else SafeVertical
 }
 
 /**
@@ -61,9 +73,10 @@ fun FmFocusableCard(
     containerColor: Color = FmColors.Surface,
     content: @Composable BoxScope.(isFocused: Boolean) -> Unit,
 ) {
+    val isCompact = LocalCompactLayout.current
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.05f else 1.0f,
+        targetValue = if (!isCompact && isFocused) 1.05f else 1.0f,
         animationSpec = tween(durationMillis = 150),
         label = "fmCardScale",
     )
@@ -81,7 +94,7 @@ fun FmFocusableCard(
             .focusable()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = if (isCompact) ripple(color = FmColors.Accent) else null,
                 onClick = onClick,
             ),
     ) {
@@ -120,9 +133,10 @@ fun FmActionButton(
     modifier: Modifier = Modifier,
     primary: Boolean = false,
 ) {
+    val isCompact = LocalCompactLayout.current
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.05f else 1.0f,
+        targetValue = if (!isCompact && isFocused) 1.05f else 1.0f,
         animationSpec = tween(durationMillis = 150),
         label = "fmButtonScale",
     )
@@ -139,6 +153,7 @@ fun FmActionButton(
     Box(
         modifier = modifier
             .scale(scale)
+            .heightIn(min = if (isCompact) 42.dp else 0.dp)
             .clip(shape)
             .background(bg)
             .border(if (isFocused) FmSpacing.FocusBorderWidth else 1.dp, borderColor, shape)
@@ -146,17 +161,21 @@ fun FmActionButton(
             .focusable()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = if (isCompact) ripple(color = if (primary) FmColors.OnAccent else FmColors.Accent) else null,
                 onClick = onClick,
             )
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(
+                horizontal = if (isCompact) 14.dp else 20.dp,
+                vertical = if (isCompact) 8.dp else 10.dp,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
+            style = if (isCompact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleMedium,
             color = fg,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

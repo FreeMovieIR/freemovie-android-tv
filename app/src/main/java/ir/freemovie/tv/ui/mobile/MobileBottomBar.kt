@@ -1,7 +1,6 @@
 package ir.freemovie.tv.ui.mobile
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +13,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -164,54 +165,72 @@ fun MobileBottomBar(
     onSelectTab: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color(0xF50B1120))
-            .border(width = 0.5.dp, color = FmColors.Border.copy(alpha = 0.6f))
-            .navigationBarsPadding()
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceAround,
-        verticalAlignment = Alignment.CenterVertically,
+            .background(Color(0xFA020617)),
     ) {
-        mobilePrimaryTabs.forEach { tab ->
-            val selected = currentRoute == tab.route
-            val tint = if (selected) FmColors.Accent else FmColors.TextMuted
-            val interactionSource = remember { MutableInteractionSource() }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) FmColors.Accent.copy(alpha = 0.14f) else Color.Transparent)
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
-                        onClick = { onSelectTab(tab.route) },
-                    )
-                    .padding(vertical = 8.dp, horizontal = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Box(
-                    modifier = Modifier.size(22.dp),
-                    contentAlignment = Alignment.Center,
+        // Subtle top hairline divider instead of a boxy 4-sided border
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.75.dp)
+                .background(FmColors.Border.copy(alpha = 0.7f)),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            mobilePrimaryTabs.forEach { tab ->
+                val selected = currentRoute == tab.route
+                val tint = if (selected) FmColors.Accent2 else FmColors.TextMuted
+                val interactionSource = remember { MutableInteractionSource() }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = LocalIndication.current,
+                            onClick = { onSelectTab(tab.route) },
+                        )
+                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    androidx.compose.foundation.Image(
-                        imageVector = tab.icon,
-                        contentDescription = stringResource(tab.labelRes),
-                        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint),
+                    Box(
+                        modifier = Modifier
+                            .width(if (selected) 24.dp else 0.dp)
+                            .height(2.5.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(if (selected) FmColors.Accent else Color.Transparent),
+                    )
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Box(
                         modifier = Modifier.size(22.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        androidx.compose.foundation.Image(
+                            imageVector = tab.icon,
+                            contentDescription = stringResource(tab.labelRes),
+                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint),
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = stringResource(tab.labelRes),
+                        color = tint,
+                        fontSize = 11.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = stringResource(tab.labelRes),
-                    color = tint,
-                    fontSize = 11.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
         }
     }

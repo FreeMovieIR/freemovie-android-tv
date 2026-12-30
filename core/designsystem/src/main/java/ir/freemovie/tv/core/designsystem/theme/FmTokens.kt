@@ -1,10 +1,16 @@
 package ir.freemovie.tv.core.designsystem.theme
 
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import ir.freemovie.tv.core.designsystem.R
+
+/**
+ * True on compact touch devices (Android Mobile flavor), false on TV / 10-foot UI.
+ */
+val LocalCompactLayout = compositionLocalOf { false }
 
 object FmColors {
     val Accent = Color(0xFFF59E0B)       // amber-500 (--accent)

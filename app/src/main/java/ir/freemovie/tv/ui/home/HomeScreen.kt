@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
+import ir.freemovie.tv.core.designsystem.theme.LocalCompactLayout
 import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -75,6 +76,7 @@ import ir.freemovie.tv.core.network.AppResult
 import ir.freemovie.tv.data.CatalogRepository
 import ir.freemovie.tv.data.HomeCatalog
 import ir.freemovie.tv.ui.cinephile.rememberAmbientColor
+import ir.freemovie.tv.remote.TvConnectManager
 import ir.freemovie.tv.update.AppUpdateManager
 import org.koin.compose.koinInject
 import kotlinx.coroutines.delay
@@ -154,10 +156,13 @@ fun HomeScreen(
     onNavigateSettings: () -> Unit,
     onNavigateRoulette: () -> Unit = {},
     onNavigatePassport: () -> Unit = {},
+    onNavigateTvConnect: () -> Unit = {},
 ) {
     val uiState by viewModel.state.collectAsState()
     val updateManager: AppUpdateManager = koinInject()
     val updateState by updateManager.state.collectAsState()
+    val tvConnectManager: TvConnectManager = koinInject()
+    val tvState by tvConnectManager.state.collectAsState()
 
     Column(
         modifier = Modifier
@@ -168,7 +173,10 @@ fun HomeScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = FmSpacing.SafeHorizontal, vertical = 16.dp),
+                .padding(
+                    horizontal = FmSpacing.horizontalSafe(),
+                    vertical = if (LocalCompactLayout.current) 10.dp else 16.dp,
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -189,6 +197,13 @@ fun HomeScreen(
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (BuildConfig.IS_MOBILE) {
+                    FmActionButton(
+                        label = if (tvState.isConnected) "TV ●" else "TV",
+                        primary = tvState.isConnected,
+                        onClick = onNavigateTvConnect,
+                    )
+                }
                 FmActionButton(label = stringResource(R.string.nav_roulette), onClick = onNavigateRoulette, primary = true)
                 FmActionButton(label = stringResource(R.string.nav_passport), onClick = onNavigatePassport)
                 if (!BuildConfig.IS_MOBILE) {
@@ -205,7 +220,7 @@ fun HomeScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = FmSpacing.SafeHorizontal, vertical = 4.dp)
+                    .padding(horizontal = FmSpacing.horizontalSafe(), vertical = 4.dp)
                     .clip(RoundedCornerShape(FmSpacing.CardRadius))
                     .background(FmColors.Surface)
                     .border(1.dp, FmColors.Accent.copy(alpha = 0.45f), RoundedCornerShape(FmSpacing.CardRadius))
@@ -287,7 +302,7 @@ private fun HomeContent(
             item(key = "offline_banner") {
                 FmOfflineBanner(
                     text = stringResource(R.string.offline_banner),
-                    modifier = Modifier.padding(horizontal = FmSpacing.SafeHorizontal),
+                    modifier = Modifier.padding(horizontal = FmSpacing.horizontalSafe()),
                 )
             }
         }
@@ -396,8 +411,8 @@ private fun FmHeroSlider(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = FmSpacing.SafeHorizontal)
-            .height(250.dp)
+            .padding(horizontal = FmSpacing.horizontalSafe())
+            .height(if (LocalCompactLayout.current) 210.dp else 250.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(FmColors.Surface)
             .border(
@@ -560,12 +575,12 @@ fun CatalogRow(
             text = header,
             style = MaterialTheme.typography.titleMedium,
             color = FmColors.TextPrimary,
-            modifier = Modifier.padding(horizontal = FmSpacing.SafeHorizontal),
+            modifier = Modifier.padding(horizontal = FmSpacing.horizontalSafe()),
         )
         Spacer(modifier = Modifier.height(10.dp))
         LazyRow(
-            contentPadding = PaddingValues(horizontal = FmSpacing.SafeHorizontal),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(horizontal = FmSpacing.horizontalSafe()),
+            horizontalArrangement = Arrangement.spacedBy(if (LocalCompactLayout.current) 10.dp else 16.dp),
         ) {
             itemsIndexed(titles, key = { _, item -> item.key }) { _, item ->
                 FmPosterCard(
@@ -585,9 +600,11 @@ fun FmPosterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isCompact = LocalCompactLayout.current
+    val cardWidth = if (isCompact) 118.dp else 136.dp
     var isFocused by remember { mutableStateOf(false) }
     val scale by animateFloatAsState(
-        targetValue = if (isFocused) 1.05f else 1.0f,
+        targetValue = if (!isCompact && isFocused) 1.05f else 1.0f,
         animationSpec = tween(durationMillis = 150),
         label = "posterScale",
     )
@@ -596,7 +613,7 @@ fun FmPosterCard(
 
     Column(
         modifier = modifier
-            .width(136.dp)
+            .width(cardWidth)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -607,7 +624,7 @@ fun FmPosterCard(
     ) {
         Box(
             modifier = Modifier
-                .width(136.dp)
+                .width(cardWidth)
                 .aspectRatio(2f / 3f)
                 .clip(RoundedCornerShape(FmSpacing.CardRadius))
                 .background(FmColors.Surface)

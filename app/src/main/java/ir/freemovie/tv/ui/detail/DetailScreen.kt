@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,6 +56,7 @@ import ir.freemovie.tv.core.designsystem.components.FmQualityBadge
 import ir.freemovie.tv.core.designsystem.components.FmSpacing
 import ir.freemovie.tv.core.designsystem.components.PersianFormatters
 import ir.freemovie.tv.core.designsystem.theme.FmColors
+import ir.freemovie.tv.core.designsystem.theme.LocalCompactLayout
 import ir.freemovie.tv.core.model.CastMember
 import ir.freemovie.tv.core.model.DownloadLink
 import ir.freemovie.tv.core.model.Title
@@ -194,13 +197,14 @@ fun DetailScreen(
             is DetailUiState.Content -> {
                 val bundle = current.bundle
                 val title = bundle.title
+                val isCompact = LocalCompactLayout.current
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
-                        horizontal = FmSpacing.SafeHorizontal,
-                        vertical = FmSpacing.SafeVertical,
+                        horizontal = FmSpacing.horizontalSafe(),
+                        vertical = FmSpacing.verticalSafe(),
                     ),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isCompact) 16.dp else 20.dp),
                 ) {
                     if (bundle.fromCache) {
                         item { FmOfflineBanner(stringResource(R.string.offline_banner)) }
@@ -210,28 +214,17 @@ fun DetailScreen(
                     }
 
                     item {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(28.dp),
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            AsyncImage(
-                                model = viewModel.imageConfig.posterUrl(title.posterPath),
-                                contentDescription = title.title,
-                                contentScale = ContentScale.Crop,
-                                placeholder = painterResource(R.drawable.default_poster),
-                                error = painterResource(R.drawable.default_poster),
-                                modifier = Modifier
-                                    .width(210.dp)
-                                    .aspectRatio(2f / 3f)
-                                    .clip(RoundedCornerShape(FmSpacing.CardRadius)),
-                            )
+                        @OptIn(ExperimentalLayoutApi::class)
+                        @Composable
+                        fun InfoBlock(blockModifier: Modifier = Modifier) {
                             Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = blockModifier,
+                                verticalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 10.dp),
+                                horizontalAlignment = if (isCompact) Alignment.CenterHorizontally else Alignment.Start,
                             ) {
                                 Text(
                                     text = title.title,
-                                    style = MaterialTheme.typography.displaySmall,
+                                    style = if (isCompact) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.displaySmall,
                                     color = FmColors.TextPrimary,
                                 )
                                 title.titleEn?.takeIf { it != title.title }?.let { en ->
@@ -276,7 +269,7 @@ fun DetailScreen(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = overview,
-                                        style = MaterialTheme.typography.bodyLarge,
+                                        style = if (isCompact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                                         color = FmColors.TextPrimary,
                                     )
                                 }
@@ -305,7 +298,10 @@ fun DetailScreen(
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
                                     FmActionButton(
                                         label = stringResource(
                                             if (inMyList) R.string.detail_remove_from_list else R.string.detail_add_to_list,
@@ -317,6 +313,45 @@ fun DetailScreen(
                                         onClick = { viewModel.load(true) },
                                     )
                                 }
+                            }
+                        }
+
+                        if (isCompact) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                AsyncImage(
+                                    model = viewModel.imageConfig.posterUrl(title.posterPath),
+                                    contentDescription = title.title,
+                                    contentScale = ContentScale.Crop,
+                                    placeholder = painterResource(R.drawable.default_poster),
+                                    error = painterResource(R.drawable.default_poster),
+                                    modifier = Modifier
+                                        .width(156.dp)
+                                        .aspectRatio(2f / 3f)
+                                        .clip(RoundedCornerShape(FmSpacing.CardRadius)),
+                                )
+                                InfoBlock(Modifier.fillMaxWidth())
+                            }
+                        } else {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(28.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
+                                AsyncImage(
+                                    model = viewModel.imageConfig.posterUrl(title.posterPath),
+                                    contentDescription = title.title,
+                                    contentScale = ContentScale.Crop,
+                                    placeholder = painterResource(R.drawable.default_poster),
+                                    error = painterResource(R.drawable.default_poster),
+                                    modifier = Modifier
+                                        .width(210.dp)
+                                        .aspectRatio(2f / 3f)
+                                        .clip(RoundedCornerShape(FmSpacing.CardRadius)),
+                                )
+                                InfoBlock(Modifier.weight(1f))
                             }
                         }
                     }

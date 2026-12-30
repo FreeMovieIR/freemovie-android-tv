@@ -53,12 +53,12 @@ fun LibraryScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(FmColors.Background),
-        contentPadding = PaddingValues(vertical = FmSpacing.SafeVertical),
+        contentPadding = PaddingValues(vertical = FmSpacing.verticalSafe()),
         verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
         item {
             if (myListTitles.isEmpty()) {
-                Column(modifier = Modifier.padding(horizontal = FmSpacing.SafeHorizontal)) {
+                Column(modifier = Modifier.padding(horizontal = FmSpacing.horizontalSafe())) {
                     Text(
                         text = stringResource(R.string.library_my_list),
                         style = MaterialTheme.typography.headlineMedium,
@@ -82,7 +82,7 @@ fun LibraryScreen(
 
         item {
             if (historyTitles.isEmpty()) {
-                Column(modifier = Modifier.padding(horizontal = FmSpacing.SafeHorizontal)) {
+                Column(modifier = Modifier.padding(horizontal = FmSpacing.horizontalSafe())) {
                     Text(
                         text = stringResource(R.string.library_history),
                         style = MaterialTheme.typography.headlineMedium,
