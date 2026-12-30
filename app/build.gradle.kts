@@ -48,6 +48,35 @@ android {
         )
     }
 
+    flavorDimensions += "device"
+    productFlavors {
+        create("tv") {
+            dimension = "device"
+            applicationId = "ir.freemovie.tv"
+            buildConfigField("boolean", "IS_MOBILE", "false")
+            buildConfigField("String", "UPDATE_REPO", "\"FreeMovieIR/freemovie-android-tv\"")
+        }
+        create("mobile") {
+            dimension = "device"
+            applicationId = "ir.freemovie.mobile"
+            buildConfigField("boolean", "IS_MOBILE", "true")
+            buildConfigField("String", "UPDATE_REPO", "\"FreeMovieIR/freemovie-android\"")
+        }
+    }
+
+    signingConfigs {
+        val keystorePath = localProps.getProperty("MOBILE_KEYSTORE_PATH") ?: System.getenv("MOBILE_KEYSTORE_PATH")
+        val keystoreFile = keystorePath?.takeIf { it.isNotBlank() }?.let { file(it) }
+        if (keystoreFile != null && keystoreFile.isFile) {
+            create("mobileRelease") {
+                storeFile = keystoreFile
+                storePassword = localProps.getProperty("MOBILE_KEYSTORE_PASSWORD") ?: System.getenv("MOBILE_KEYSTORE_PASSWORD")
+                keyAlias = localProps.getProperty("MOBILE_KEY_ALIAS") ?: System.getenv("MOBILE_KEY_ALIAS")
+                keyPassword = localProps.getProperty("MOBILE_KEY_PASSWORD") ?: System.getenv("MOBILE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -56,6 +85,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            signingConfigs.findByName("mobileRelease")?.let {
+                signingConfig = it
+            }
         }
     }
 

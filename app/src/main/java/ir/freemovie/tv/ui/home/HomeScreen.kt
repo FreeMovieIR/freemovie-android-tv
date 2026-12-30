@@ -58,6 +58,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import ir.freemovie.tv.BuildConfig
 import ir.freemovie.tv.R
 import ir.freemovie.tv.core.database.WatchProgressDao
 import ir.freemovie.tv.core.designsystem.components.FmActionButton
@@ -190,10 +191,12 @@ fun HomeScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FmActionButton(label = stringResource(R.string.nav_roulette), onClick = onNavigateRoulette, primary = true)
                 FmActionButton(label = stringResource(R.string.nav_passport), onClick = onNavigatePassport)
-                FmActionButton(label = stringResource(R.string.nav_search), onClick = onNavigateSearch)
-                FmActionButton(label = stringResource(R.string.nav_library), onClick = onNavigateLibrary)
-                FmActionButton(label = stringResource(R.string.nav_downloads), onClick = onNavigateDownloads)
-                FmActionButton(label = stringResource(R.string.nav_settings), onClick = onNavigateSettings)
+                if (!BuildConfig.IS_MOBILE) {
+                    FmActionButton(label = stringResource(R.string.nav_search), onClick = onNavigateSearch)
+                    FmActionButton(label = stringResource(R.string.nav_library), onClick = onNavigateLibrary)
+                    FmActionButton(label = stringResource(R.string.nav_downloads), onClick = onNavigateDownloads)
+                    FmActionButton(label = stringResource(R.string.nav_settings), onClick = onNavigateSettings)
+                }
             }
         }
 

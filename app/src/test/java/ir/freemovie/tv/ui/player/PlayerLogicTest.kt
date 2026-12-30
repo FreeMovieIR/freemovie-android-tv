@@ -169,7 +169,8 @@ class PlayerLogicTest {
         assertEquals("+۱.۵s", PlayerLogic.formatSubtitleDelayLabel(1500))
         assertEquals("-۰.۵s", PlayerLogic.formatSubtitleDelayLabel(-500))
         assertEquals("۰", PlayerLogic.formatSubtitleDelayLabel(0))
-        assertTrue(PlayerLogic.shouldShowSkipIntro(isSeries = true, positionMs = 30_000L, durationMs = 2_400_000L))
-        assertFalse(PlayerLogic.shouldShowSkipIntro(isSeries = false, positionMs = 30_000L, durationMs = 2_400_000L))
+        assertTrue(PlayerLogic.shouldShowSkipIntro(isSeries = true, positionMs = 5_000L, durationMs = 2_400_000L))
+        assertFalse(PlayerLogic.shouldShowSkipIntro(isSeries = true, positionMs = 30_000L, durationMs = 2_400_000L))
+        assertFalse(PlayerLogic.shouldShowSkipIntro(isSeries = false, positionMs = 5_000L, durationMs = 2_400_000L))
     }
 }

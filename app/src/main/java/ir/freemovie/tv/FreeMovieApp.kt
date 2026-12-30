@@ -15,8 +15,10 @@ class FreeMovieApp : Application() {
             androidContext(this@FreeMovieApp)
             modules(appModule)
         }
-        TvChannelRefreshWorker.schedulePeriodic(this)
-        TvChannelRefreshWorker.enqueueOneTime(this)
+        if (!BuildConfig.IS_MOBILE) {
+            TvChannelRefreshWorker.schedulePeriodic(this)
+            TvChannelRefreshWorker.enqueueOneTime(this)
+        }
         get<AppUpdateManager>().checkInBackground(force = false)
     }
 }

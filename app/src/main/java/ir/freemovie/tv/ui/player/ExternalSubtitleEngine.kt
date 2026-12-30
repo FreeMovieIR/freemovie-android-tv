@@ -25,9 +25,14 @@ object ExternalSubtitleEngine {
         val cues = mutableListOf<SubtitleCue>()
 
         for (block in blocks) {
-            val lines = block.lines().map { it.trimEnd() }.filter { it.isNotBlank() }
+            val rawLines = block.lines().map { it.trimEnd() }.filter { it.isNotBlank() }
+            if (rawLines.isEmpty()) continue
+            val lines = if (rawLines.first().startsWith("WEBVTT", ignoreCase = true)) {
+                rawLines.drop(1)
+            } else {
+                rawLines
+            }
             if (lines.isEmpty()) continue
-            if (lines.first().startsWith("WEBVTT", ignoreCase = true)) continue
             if (lines.first().startsWith("NOTE", ignoreCase = true)) continue
 
             val timeIdx = lines.indexOfFirst { TIME_LINE_REGEX.containsMatchIn(it) }

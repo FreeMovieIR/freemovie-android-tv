@@ -99,6 +99,7 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import ir.freemovie.tv.BuildConfig
 import ir.freemovie.tv.R
 import ir.freemovie.tv.core.database.WatchProgressDao
 import ir.freemovie.tv.core.database.WatchProgressEntity
@@ -117,6 +118,12 @@ import ir.freemovie.tv.core.model.Title
 import ir.freemovie.tv.core.model.TitleExtras
 import ir.freemovie.tv.core.network.AppResult
 import ir.freemovie.tv.data.CatalogRepository
+import ir.freemovie.tv.ui.player.interactive.BandersnatchChoice
+import ir.freemovie.tv.ui.player.interactive.BandersnatchEngine
+import ir.freemovie.tv.ui.player.interactive.BandersnatchMoment
+import ir.freemovie.tv.ui.player.interactive.ChoiceLanguage
+import ir.freemovie.tv.ui.player.interactive.InteractiveChoiceOverlay
+import ir.freemovie.tv.ui.player.interactive.InteractiveControlBar
 import ir.freemovie.tv.remote.RemoteBookmarkDto
 import ir.freemovie.tv.remote.RemoteCommandBus
 import ir.freemovie.tv.remote.RemoteNowPlaying
@@ -127,6 +134,8 @@ import ir.freemovie.tv.remote.RemoteUiEvent
 import ir.freemovie.tv.remote.RemoteXrayDto
 import ir.freemovie.tv.tv.TvChannelsPlanner
 import ir.freemovie.tv.tv.WatchNextHelper
+import ir.freemovie.tv.ui.mobile.MobilePlayerGestureLayer
+import ir.freemovie.tv.ui.mobile.MobilePlayerOrientationEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -150,6 +159,10 @@ fun PlayerScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val bookmarkStore = remember(context) { BookmarkStore(context) }
+
+    if (BuildConfig.IS_MOBILE) {
+        MobilePlayerOrientationEffect()
+    }
 
     // Active playback target (supports in-place episode & quality switching)
     var activeUrl by remember(url) { mutableStateOf(url) }
@@ -216,6 +229,30 @@ fun PlayerScreen(
 
     // Time & progress state
     var positionMs by remember { mutableLongStateOf(0L) }
+
+    // Interactive branching engine (Black Mirror: Bandersnatch, tmdbId 569547)
+    val isBandersnatch = remember(titleId) {
+        val id = titleId.substringAfter(":").toIntOrNull() ?: 0
+        titleId.startsWith("movie:") && BandersnatchEngine.isBandersnatch(id)
+    }
+    val interactiveEngine = remember(isBandersnatch) {
+        if (!isBandersnatch) null
+        else runCatching {
+            val raw = context.assets.open(BandersnatchEngine.ASSET_FILE_NAME)
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+            BandersnatchEngine.fromJson(raw)
+        }.getOrNull()
+    }
+    var interactiveEnabled by remember(isBandersnatch) { mutableStateOf(isBandersnatch) }
+    var interactiveChoiceLang by remember { mutableStateOf(ChoiceLanguage.PERSIAN) }
+    var activeSegmentId by remember { mutableStateOf<String?>(null) }
+    var lastInteractiveSegmentId by remember { mutableStateOf<String?>(null) }
+    var lastInteractiveTickMs by remember { mutableLongStateOf(0L) }
+    var activeInteractiveMoment by remember { mutableStateOf<BandersnatchMoment?>(null) }
+    var pendingInteractiveChoice by remember { mutableStateOf<BandersnatchChoice?>(null) }
+    var interactiveProgress by remember { mutableFloatStateOf(1f) }
+    var interactivePhoneDigits by remember { mutableStateOf("") }
     var bufferedPositionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var nowEpochMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -405,20 +442,22 @@ fun PlayerScreen(
                     updatedAt = now,
                 ),
             )
-            catalogRepository.getCachedTitleByKey(titleId)?.let { cachedTitle ->
-                WatchNextHelper.publish(
-                    context = context,
-                    title = cachedTitle,
-                    progress = WatchProgress(
-                        titleId = titleId,
-                        seasonNumber = activeSeason,
-                        episodeNumber = activeEpisode,
-                        positionSeconds = clampedPos,
-                        durationSeconds = durSec,
-                        updatedAt = now,
-                    ),
-                    posterUrl = TvChannelsPlanner.resolveArtworkUrl(cachedTitle, catalogRepository.config),
-                )
+            if (!BuildConfig.IS_MOBILE) {
+                catalogRepository.getCachedTitleByKey(titleId)?.let { cachedTitle ->
+                    WatchNextHelper.publish(
+                        context = context,
+                        title = cachedTitle,
+                        progress = WatchProgress(
+                            titleId = titleId,
+                            seasonNumber = activeSeason,
+                            episodeNumber = activeEpisode,
+                            positionSeconds = clampedPos,
+                            durationSeconds = durSec,
+                            updatedAt = now,
+                        ),
+                        posterUrl = TvChannelsPlanner.resolveArtworkUrl(cachedTitle, catalogRepository.config),
+                    )
+                }
             }
         }
     }
@@ -1059,6 +1098,56 @@ fun PlayerScreen(
             if (positionMs > 0L && errorKind == null) {
                 lastGoodPositionMs = positionMs
             }
+            if (interactiveEngine != null && interactiveEnabled && errorKind == null && !isEnded) {
+                val segId = interactiveEngine.getSegmentId(positionMs)
+                val delta = positionMs - lastInteractiveTickMs
+                val seeked = delta < 0L || delta >= 2_500L
+                lastInteractiveTickMs = positionMs
+
+                if (lastInteractiveSegmentId != segId) {
+                    val prevSeg = lastInteractiveSegmentId
+                    lastInteractiveSegmentId = segId
+                    activeSegmentId = segId
+                    if (!seeked && prevSeg != null) {
+                        val nextSeg = interactiveEngine.resolveNextSegment(prevSeg, pendingInteractiveChoice)
+                        pendingInteractiveChoice = null
+                        if (nextSeg != null && nextSeg != segId) {
+                            val targetMs = interactiveEngine.getSegmentStartMs(nextSeg)
+                            exoPlayer.seekTo(targetMs)
+                            positionMs = targetMs
+                            lastInteractiveSegmentId = nextSeg
+                            activeSegmentId = nextSeg
+                            lastInteractiveTickMs = targetMs
+                            interactiveEngine.recordVisit(nextSeg)
+                            activeInteractiveMoment = null
+                            interactivePhoneDigits = ""
+                        } else {
+                            interactiveEngine.recordVisit(segId)
+                        }
+                    } else {
+                        interactiveEngine.recordVisit(segId)
+                    }
+                }
+
+                val moment = interactiveEngine.getActiveMoment(activeSegmentId, positionMs)
+                if (moment?.momentKey != activeInteractiveMoment?.momentKey) {
+                    activeInteractiveMoment = moment
+                    interactivePhoneDigits = ""
+                    if (moment != null) {
+                        pendingInteractiveChoice = moment.choices.getOrNull(moment.defaultChoiceIndex)
+                        if (!seeked) interactiveEngine.applyMomentImpression(moment)
+                        controlsVisible = false
+                    }
+                }
+                if (moment != null) {
+                    val span = (moment.endMs - moment.startMs).coerceAtLeast(1L)
+                    interactiveProgress = (1f - (positionMs - moment.startMs).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    interactiveProgress = 1f
+                }
+            } else if (activeInteractiveMoment != null) {
+                activeInteractiveMoment = null
+            }
             bufferedPositionMs = exoPlayer.bufferedPosition.coerceAtLeast(0L)
             durationMs = exoPlayer.duration.coerceAtLeast(0L)
 
@@ -1296,6 +1385,24 @@ fun PlayerScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
+        // Mobile touch & gesture surface (tap toggle, double-tap seek, brightness/volume drag)
+        if (BuildConfig.IS_MOBILE) {
+            MobilePlayerGestureLayer(
+                onToggleControls = {
+                    controlsVisible = !controlsVisible
+                    if (controlsVisible) lastInteractionMs = System.currentTimeMillis()
+                },
+                onSeekByMs = { deltaMs ->
+                    val maxDur = exoPlayer.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+                    val target = (exoPlayer.currentPosition + deltaMs).coerceIn(0L, maxDur)
+                    exoPlayer.seekTo(target)
+                    positionMs = target
+                    lastInteractionMs = System.currentTimeMillis()
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
         // Dedicated SubtitleView that only ever renders sanitized embedded cues
         AndroidView(
             factory = { ctx ->
@@ -1494,7 +1601,7 @@ fun PlayerScreen(
             }
         }
 
-        // Skip Intro Floating Button (for TV series in first 5 minutes)
+        // Skip Intro Floating Button (for TV series in first 10 seconds)
         AnimatedVisibility(
             visible = showSkipIntroButton,
             enter = fadeIn(tween(200)),
@@ -1872,6 +1979,107 @@ fun PlayerScreen(
                         }
                     }
                 }
+            }
+        }
+
+        // Interactive Playback Overlay (Bandersnatch)
+        if (interactiveEngine != null) {
+            if (interactiveEnabled) {
+                InteractiveChoiceOverlay(
+                    moment = activeInteractiveMoment,
+                    progressFraction = interactiveProgress,
+                    choiceLanguage = interactiveChoiceLang,
+                    phoneDigits = interactivePhoneDigits,
+                    onSelectChoice = { selected ->
+                        val moment = activeInteractiveMoment ?: return@InteractiveChoiceOverlay
+                        pendingInteractiveChoice = selected
+                        activeInteractiveMoment = null
+                        interactivePhoneDigits = ""
+                        if (!moment.disableImmediateTransition) {
+                            val nextSeg = interactiveEngine.resolveNextSegment(activeSegmentId, selected)
+                            pendingInteractiveChoice = null
+                            if (nextSeg != null) {
+                                val targetMs = interactiveEngine.getSegmentStartMs(nextSeg)
+                                exoPlayer.seekTo(targetMs)
+                                positionMs = targetMs
+                                lastInteractiveSegmentId = nextSeg
+                                activeSegmentId = nextSeg
+                                lastInteractiveTickMs = targetMs
+                                interactiveEngine.recordVisit(nextSeg)
+                            }
+                        } else {
+                            interactiveEngine.applyChoice(selected)
+                        }
+                    },
+                    onPhoneDigit = { digit ->
+                        val moment = activeInteractiveMoment ?: return@InteractiveChoiceOverlay
+                        if (interactivePhoneDigits.length < 5) {
+                            val updated = interactivePhoneDigits + digit.toString()
+                            interactivePhoneDigits = updated
+                            if (updated.length == 5) {
+                                val resolved = interactiveEngine.resolvePhoneChoice(moment, updated)
+                                if (resolved != null) {
+                                    pendingInteractiveChoice = resolved
+                                    activeInteractiveMoment = null
+                                    interactivePhoneDigits = ""
+                                    val nextSeg = interactiveEngine.resolveNextSegment(activeSegmentId, resolved)
+                                    pendingInteractiveChoice = null
+                                    if (nextSeg != null) {
+                                        val targetMs = interactiveEngine.getSegmentStartMs(nextSeg)
+                                        exoPlayer.seekTo(targetMs)
+                                        positionMs = targetMs
+                                        lastInteractiveSegmentId = nextSeg
+                                        activeSegmentId = nextSeg
+                                        lastInteractiveTickMs = targetMs
+                                        interactiveEngine.recordVisit(nextSeg)
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    onPhoneBackspace = {
+                        if (interactivePhoneDigits.isNotEmpty()) {
+                            interactivePhoneDigits = interactivePhoneDigits.dropLast(1)
+                        }
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
+            }
+            AnimatedVisibility(
+                visible = controlsVisible && !showBlockingError && !isEnded,
+                enter = fadeIn(tween(150)),
+                exit = fadeOut(tween(150)),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(horizontal = 24.dp, vertical = 18.dp),
+            ) {
+                InteractiveControlBar(
+                    enabled = interactiveEnabled,
+                    segmentId = activeSegmentId,
+                    choiceLanguage = interactiveChoiceLang,
+                    onToggleEnabled = { interactiveEnabled = !interactiveEnabled },
+                    onToggleLanguage = {
+                        interactiveChoiceLang = if (interactiveChoiceLang == ChoiceLanguage.PERSIAN) {
+                            ChoiceLanguage.ENGLISH
+                        } else {
+                            ChoiceLanguage.PERSIAN
+                        }
+                    },
+                    onResetBranches = {
+                        interactiveEngine.reset()
+                        pendingInteractiveChoice = null
+                        activeInteractiveMoment = null
+                        interactivePhoneDigits = ""
+                        val startMs = interactiveEngine.getSegmentStartMs(interactiveEngine.initialSegment)
+                        exoPlayer.seekTo(startMs)
+                        positionMs = startMs
+                        lastInteractiveSegmentId = interactiveEngine.initialSegment
+                        activeSegmentId = interactiveEngine.initialSegment
+                        lastInteractiveTickMs = startMs
+                        transientNotice = context.getString(R.string.interactive_reset_done)
+                        transientNoticeAt = System.currentTimeMillis()
+                    },
+                )
             }
         }
 

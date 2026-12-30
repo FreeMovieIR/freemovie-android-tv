@@ -70,14 +70,15 @@ fun SettingsScreen(
             color = FmColors.TextPrimary,
         )
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(FmSpacing.CardRadius))
-                .background(FmColors.Surface)
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        if (!BuildConfig.IS_MOBILE) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(FmSpacing.CardRadius))
+                    .background(FmColors.Surface)
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -177,6 +178,7 @@ fun SettingsScreen(
                 )
             }
         }
+        }
 
         SettingsRow(
             title = stringResource(R.string.settings_quality),
@@ -273,6 +275,18 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = FmColors.TextMuted,
                     )
+                    Text(
+                        text = stringResource(R.string.settings_update_direct_link, "https://freemovieir.github.io/dl/"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FmColors.Accent,
+                    )
+                    if (!BuildConfig.IS_MOBILE) {
+                        Text(
+                            text = stringResource(R.string.settings_update_remote_link, "https://github.com/FreeMovieIR/freemovie-android-tv-remote/releases/latest"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = FmColors.Accent,
+                        )
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     val available = updateState.latestUpdate
@@ -283,6 +297,10 @@ fun SettingsScreen(
                             onClick = { updateManager.openDownload(available.downloadUrl) },
                         )
                     }
+                    FmActionButton(
+                        label = stringResource(R.string.settings_update_open_page),
+                        onClick = { updateManager.openDownload("https://freemovieir.github.io/dl/") },
+                    )
                     FmActionButton(
                         label = stringResource(
                             if (updateState.checking) R.string.settings_update_checking

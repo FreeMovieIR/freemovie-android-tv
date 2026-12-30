@@ -16,12 +16,14 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build Debug APK & Run Unit Tests
+      - name: Build Debug APKs (TV & Mobile) & Run Unit Tests
         run: |
           if [ -x ./gradlew ]; then
-            ./gradlew assembleDebug testDebugUnitTest :core:model:test --no-daemon
+            ./gradlew assembleTvDebug assembleMobileDebug testTvDebugUnitTest testMobileDebugUnitTest :core:model:test --no-daemon
           else
-            gradle assembleDebug testDebugUnitTest :core:model:test --no-daemon
+            gradle assembleTvDebug assembleMobileDebug testTvDebugUnitTest testMobileDebugUnitTest :core:model:test --no-daemon
           fi
       - name: Check SC-006 (No Provider Name Leak)
-        run: bash scripts/check-apk-sources.sh app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          bash scripts/check-apk-sources.sh app/build/outputs/apk/tv/debug/app-tv-debug.apk
+          bash scripts/check-apk-sources.sh app/build/outputs/apk/mobile/debug/app-mobile-debug.apk

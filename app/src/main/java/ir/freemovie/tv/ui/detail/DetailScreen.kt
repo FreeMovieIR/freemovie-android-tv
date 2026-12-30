@@ -65,6 +65,7 @@ import ir.freemovie.tv.data.CatalogRepository
 import ir.freemovie.tv.data.DownloadRepository
 import ir.freemovie.tv.data.TitleDetailsBundle
 import ir.freemovie.tv.ui.cinephile.rememberAmbientColor
+import ir.freemovie.tv.ui.player.interactive.BandersnatchEngine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -278,6 +279,30 @@ fun DetailScreen(
                                         style = MaterialTheme.typography.bodyLarge,
                                         color = FmColors.TextPrimary,
                                     )
+                                }
+                                if (BandersnatchEngine.isBandersnatch(title.tmdbId)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier
+                                            .padding(top = 6.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(FmColors.Accent.copy(alpha = 0.16f))
+                                            .border(1.dp, FmColors.Accent.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.interactive_badge),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = FmColors.Accent2,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.interactive_detail_hint),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = FmColors.TextPrimary,
+                                        )
+                                    }
                                 }
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

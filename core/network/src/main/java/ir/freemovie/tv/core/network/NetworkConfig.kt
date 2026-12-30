@@ -44,6 +44,6 @@ data class NetworkConfig(
         const val TMDB_IMAGE_PROXY_BASE = "https://wsrv.nl/?url=image.tmdb.org/t/p/"
         const val DIRECT_LINKS_BASE_URL = "https://winappserver.com/playstore/api/"
         const val DIRECT_LINKS_VERSION = "4.5.0"
-        const val USER_AGENT = "FreeMovieTV/0.1 (Android TV)"
+        const val USER_AGENT = "FreeMovieTV/0.2.0 (Android TV)"
     }
 }

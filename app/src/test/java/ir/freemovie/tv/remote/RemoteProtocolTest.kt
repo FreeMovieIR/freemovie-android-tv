@@ -68,4 +68,54 @@ class RemoteProtocolTest {
             .toByteArray(Charsets.UTF_8)
         RemoteHttpParser.readRequest(BufferedInputStream(ByteArrayInputStream(raw)))
     }
+
+    @Test
+    fun `http parser rejects invalid and overflowing content length`() {
+        val badValues = listOf("abc", "-5", "99999999999999999999")
+        for (value in badValues) {
+            val raw = "POST /api/v1/text HTTP/1.1\r\nContent-Length: $value\r\n\r\n"
+                .toByteArray(Charsets.UTF_8)
+            var thrown: IllegalArgumentException? = null
+            try {
+                RemoteHttpParser.readRequest(BufferedInputStream(ByteArrayInputStream(raw)))
+            } catch (e: IllegalArgumentException) {
+                thrown = e
+            }
+            assertNotNull("Expected IllegalArgumentException for Content-Length: $value", thrown)
+            assertEquals("invalid_content_length", thrown?.message)
+        }
+    }
+
+    @Test
+    fun `http parser returns null on truncated body`() {
+        val raw = "POST /api/v1/text HTTP/1.1\r\nContent-Length: 20\r\n\r\nhello"
+            .toByteArray(Charsets.UTF_8)
+        val req = RemoteHttpParser.readRequest(BufferedInputStream(ByteArrayInputStream(raw)))
+        assertNull(req)
+    }
+
+    @Test
+    fun `pair locks out after repeated invalid attempts and recovers after window`() {
+        var now = 1_000L
+        val auth = RemoteAuth(initialPin = "654321", clock = { now })
+
+        repeat(RemoteAuth.MAX_FAILED_ATTEMPTS) {
+            assertNull(auth.pair("000000", "Attacker"))
+        }
+        assertTrue(auth.isLockedOut())
+        assertNull(auth.pair("654321", "Legit"))
+
+        now += RemoteAuth.LOCKOUT_MS
+        assertFalse(auth.isLockedOut())
+        assertNotNull(auth.pair("654321", "Legit"))
+    }
+
+    @Test
+    fun `pair caps active tokens to prevent unbounded growth`() {
+        val auth = RemoteAuth(initialPin = "112233")
+        repeat(RemoteAuth.MAX_PAIRED_DEVICES + 5) { idx ->
+            assertNotNull(auth.pair("112233", "Device $idx"))
+        }
+        assertEquals(RemoteAuth.MAX_PAIRED_DEVICES, auth.pairedCount)
+    }
 }

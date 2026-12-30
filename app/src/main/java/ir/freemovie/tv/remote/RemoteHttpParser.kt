@@ -57,6 +57,18 @@ data class HttpResponse(
             body = htmlBody.toByteArray(Charsets.UTF_8),
         )
 
+        fun binary(
+            contentType: String,
+            bytes: ByteArray,
+            extraHeaders: Map<String, String> = emptyMap(),
+        ): HttpResponse = HttpResponse(
+            statusCode = 200,
+            statusText = "OK",
+            contentType = contentType,
+            body = bytes,
+            extraHeaders = extraHeaders,
+        )
+
         fun noContent(): HttpResponse = HttpResponse(
             statusCode = 204,
             statusText = "No Content",
@@ -73,6 +85,7 @@ data class HttpResponse(
             404 -> "Not Found"
             405 -> "Method Not Allowed"
             413 -> "Payload Too Large"
+            429 -> "Too Many Requests"
             500 -> "Internal Server Error"
             else -> "Status"
         }
@@ -126,16 +139,27 @@ object RemoteHttpParser {
             }
         }
 
-        val contentLength = headers["content-length"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0
-        if (contentLength > MAX_BODY_BYTES) {
-            throw IllegalArgumentException("payload_too_large")
+        val rawContentLength = headers["content-length"]
+        val contentLength = if (rawContentLength == null) {
+            0
+        } else {
+            val parsed = rawContentLength.toLongOrNull()
+            if (parsed == null || parsed < 0L) {
+                throw IllegalArgumentException("invalid_content_length")
+            }
+            if (parsed > MAX_BODY_BYTES) {
+                throw IllegalArgumentException("payload_too_large")
+            }
+            parsed.toInt()
         }
 
         val bodyBytes = ByteArray(contentLength)
         var readTotal = 0
         while (readTotal < contentLength) {
             val n = input.read(bodyBytes, readTotal, contentLength - readTotal)
-            if (n == -1) break
+            if (n == -1) {
+                return null
+            }
             readTotal += n
         }
         val body = String(bodyBytes, 0, readTotal, Charsets.UTF_8)

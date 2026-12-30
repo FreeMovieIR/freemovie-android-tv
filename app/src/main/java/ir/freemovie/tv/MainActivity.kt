@@ -7,10 +7,15 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -31,6 +36,7 @@ import ir.freemovie.tv.ui.downloads.DownloadsScreen
 import ir.freemovie.tv.ui.home.HomeScreen
 import ir.freemovie.tv.ui.home.HomeViewModel
 import ir.freemovie.tv.ui.library.LibraryScreen
+import ir.freemovie.tv.ui.mobile.MobileBottomBar
 import ir.freemovie.tv.ui.player.PlayerScreen
 import ir.freemovie.tv.ui.remote.RemoteIntroScreen
 import ir.freemovie.tv.ui.search.SearchScreen
@@ -48,7 +54,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingDeepLink.value = parseDetailDeepLink(intent)
-        remoteManager.startIfEnabled()
+        if (!BuildConfig.IS_MOBILE) {
+            remoteManager.startIfEnabled()
+        }
         setContent {
             FmTheme {
                 FreeMovieNavHost(
@@ -128,79 +136,83 @@ private fun FreeMovieNavHost(
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
+    val rawRoute = backStackEntry?.destination?.route.orEmpty()
+    val cleanRoute = when {
+        rawRoute.startsWith("player") -> "player"
+        rawRoute.startsWith("detail") -> "detail"
+        rawRoute.isBlank() -> "home"
+        else -> rawRoute
+    }
 
-    LaunchedEffect(backStackEntry?.destination?.route) {
-        val raw = backStackEntry?.destination?.route.orEmpty()
-        val clean = when {
-            raw.startsWith("player") -> "player"
-            raw.startsWith("detail") -> "detail"
-            raw.isBlank() -> "home"
-            else -> raw
-        }
-        RemoteCommandBus.updateRoute(clean)
-        if (clean != "player") {
-            RemoteCommandBus.clearNowPlaying()
+    LaunchedEffect(cleanRoute) {
+        if (!BuildConfig.IS_MOBILE) {
+            RemoteCommandBus.updateRoute(cleanRoute)
+            if (cleanRoute != "player") {
+                RemoteCommandBus.clearNowPlaying()
+            }
         }
     }
 
-    LaunchedEffect(navController) {
-        RemoteCommandBus.events.collect { event ->
-            when (event) {
-                is RemoteUiEvent.Dpad -> {
-                    if (event.key == "home") {
-                        navController.navigate(Routes.HOME) {
-                            popUpTo(Routes.HOME) { inclusive = false }
-                            launchSingleTop = true
-                        }
-                    } else {
-                        onDispatchRemoteKey(event.key)
-                    }
-                }
-                is RemoteUiEvent.Navigate -> {
-                    val target = when (event.route) {
-                        "home" -> Routes.HOME
-                        "search" -> Routes.SEARCH
-                        "library" -> Routes.LIBRARY
-                        "downloads" -> Routes.DOWNLOADS
-                        "settings" -> Routes.SETTINGS
-                        "remote", "remote_intro" -> Routes.REMOTE_INTRO
-                        "roulette" -> Routes.ROULETTE
-                        "passport" -> Routes.PASSPORT
-                        else -> null
-                    }
-                    if (target != null) {
-                        navController.navigate(target) { launchSingleTop = true }
-                    }
-                }
-                is RemoteUiEvent.TextInput -> {
-                    if (navController.currentDestination?.route != Routes.SEARCH) {
-                        navController.navigate(Routes.SEARCH) { launchSingleTop = true }
-                    }
-                }
-                is RemoteUiEvent.Cast -> {
-                    val req = event.request
-                    if (req.url.isNotBlank() && (req.url.startsWith("http://") || req.url.startsWith("https://"))) {
-                        val safeType = if (req.type.equals("tv", ignoreCase = true)) "tv" else "movie"
-                        val titleId = if (req.tmdbId > 0) "$safeType:${req.tmdbId}" else "remote:${req.url.hashCode()}"
-                        navController.navigate(
-                            Routes.player(
-                                titleId = titleId,
-                                title = req.title.ifBlank { "فیری مووی" },
-                                url = req.url,
-                                season = req.season,
-                                episode = req.episode,
-                            ),
-                        )
-                    } else if (req.tmdbId > 0) {
-                        val safeType = if (req.type.equals("tv", ignoreCase = true)) "tv" else "movie"
-                        navController.navigate(Routes.detail(safeType, req.tmdbId)) {
-                            launchSingleTop = true
+    if (!BuildConfig.IS_MOBILE) {
+        LaunchedEffect(navController) {
+            RemoteCommandBus.events.collect { event ->
+                when (event) {
+                    is RemoteUiEvent.Dpad -> {
+                        if (event.key == "home") {
+                            navController.navigate(Routes.HOME) {
+                                popUpTo(Routes.HOME) { inclusive = false }
+                                launchSingleTop = true
+                            }
+                        } else {
+                            onDispatchRemoteKey(event.key)
                         }
                     }
+                    is RemoteUiEvent.Navigate -> {
+                        val target = when (event.route) {
+                            "home" -> Routes.HOME
+                            "search" -> Routes.SEARCH
+                            "library" -> Routes.LIBRARY
+                            "downloads" -> Routes.DOWNLOADS
+                            "settings" -> Routes.SETTINGS
+                            "remote", "remote_intro" -> Routes.REMOTE_INTRO
+                            "roulette" -> Routes.ROULETTE
+                            "passport" -> Routes.PASSPORT
+                            else -> null
+                        }
+                        if (target != null) {
+                            navController.navigate(target) { launchSingleTop = true }
+                        }
+                    }
+                    is RemoteUiEvent.TextInput -> {
+                        if (navController.currentDestination?.route != Routes.SEARCH) {
+                            navController.navigate(Routes.SEARCH) { launchSingleTop = true }
+                        }
+                    }
+                    is RemoteUiEvent.Cast -> {
+                        val req = event.request
+                        if (req.url.isNotBlank() && (req.url.startsWith("http://") || req.url.startsWith("https://"))) {
+                            val safeType = if (req.type.equals("tv", ignoreCase = true)) "tv" else "movie"
+                            val titleId = if (req.tmdbId > 0) "$safeType:${req.tmdbId}" else "remote:${req.url.hashCode()}"
+                            navController.navigate(
+                                Routes.player(
+                                    titleId = titleId,
+                                    title = req.title.ifBlank { "فیری مووی" },
+                                    url = req.url,
+                                    season = req.season,
+                                    episode = req.episode,
+                                ),
+                            )
+                        } else if (req.tmdbId > 0) {
+                            val safeType = if (req.type.equals("tv", ignoreCase = true)) "tv" else "movie"
+                            navController.navigate(Routes.detail(safeType, req.tmdbId)) {
+                                launchSingleTop = true
+                            }
+                        }
+                    }
+                    is RemoteUiEvent.Playback,
+                    is RemoteUiEvent.SubtitleUpload,
+                    -> Unit
                 }
-                is RemoteUiEvent.Playback,
-                is RemoteUiEvent.SubtitleUpload,
-                -> Unit
             }
         }
     }
@@ -214,7 +226,17 @@ private fun FreeMovieNavHost(
         }
     }
 
-    NavHost(navController = navController, startDestination = Routes.HOME) {
+    val showMobileBottomBar = BuildConfig.IS_MOBILE && cleanRoute in setOf(
+        Routes.HOME,
+        Routes.SEARCH,
+        Routes.LIBRARY,
+        Routes.DOWNLOADS,
+        Routes.SETTINGS,
+    )
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            NavHost(navController = navController, startDestination = Routes.HOME) {
         composable(Routes.HOME) {
             val vm: HomeViewModel = koinViewModel()
             HomeScreen(
@@ -328,6 +350,24 @@ private fun FreeMovieNavHost(
         composable(Routes.REMOTE_INTRO) {
             RemoteIntroScreen(
                 onBack = { navController.popBackStack() },
+            )
+        }
+            }
+        }
+        if (showMobileBottomBar) {
+            MobileBottomBar(
+                currentRoute = cleanRoute,
+                onSelectTab = { route ->
+                    if (route != cleanRoute) {
+                        navController.navigate(route) {
+                            popUpTo(Routes.HOME) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                },
             )
         }
     }

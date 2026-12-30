@@ -17,6 +17,7 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.toBitmap
 import ir.freemovie.tv.core.designsystem.theme.FmColors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -86,6 +87,8 @@ object AmbientColorExtractor {
                 val extracted = withContext(Dispatchers.Default) { extractFromBitmap(bitmap) }
                 cache.put(imageUrl, extracted)
                 Color(extracted)
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (_: Exception) {
                 FmColors.Accent
             }

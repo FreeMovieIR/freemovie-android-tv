@@ -69,7 +69,7 @@ object PlayerLogic {
     const val AUTO_HIDE_DELAY_MS: Long = 4_500L
     const val NEXT_EPISODE_PROMPT_SECONDS: Long = 30L
     const val SKIP_INTRO_MS: Long = 85_000L
-    const val SKIP_INTRO_WINDOW_MAX_MS: Long = 300_000L
+    const val SKIP_INTRO_WINDOW_MAX_MS: Long = 10_000L
     const val MAX_AUTO_RECONNECT_ATTEMPTS: Int = 3
 
     val SPEED_OPTIONS: List<Float> = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
@@ -99,7 +99,7 @@ object PlayerLogic {
 
     fun shouldShowSkipIntro(isSeries: Boolean, positionMs: Long, durationMs: Long): Boolean {
         if (!isSeries || durationMs < SKIP_INTRO_MS * 2) return false
-        return positionMs in 5_000L..SKIP_INTRO_WINDOW_MAX_MS
+        return positionMs in 0L..SKIP_INTRO_WINDOW_MAX_MS
     }
 
     fun calculateAcceleratedSeekStep(repeatCount: Int): Long = when {

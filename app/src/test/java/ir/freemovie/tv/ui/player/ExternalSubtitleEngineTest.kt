@@ -28,6 +28,16 @@ class ExternalSubtitleEngineTest {
     }
 
     @Test
+    fun parsesWebVttWithoutBlankLineAfterHeader() {
+        val vtt = "WEBVTT\n00:01.000 --> 00:03.500\nFirst cue\n"
+        val cues = ExternalSubtitleEngine.parse(vtt)
+        assertEquals(1, cues.size)
+        assertEquals(1_000L, cues[0].startMs)
+        assertEquals(3_500L, cues[0].endMs)
+        assertEquals("First cue", cues[0].text)
+    }
+
+    @Test
     fun lookupRespectsDelayOffset() {
         val cues = listOf(
             SubtitleCue(5_000L, 8_000L, "اول"),

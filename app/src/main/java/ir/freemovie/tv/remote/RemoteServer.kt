@@ -19,6 +19,7 @@ import java.io.BufferedInputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
 
 class RemoteServer(
     private val context: Context,
@@ -33,6 +34,7 @@ class RemoteServer(
 
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val fontCache = ConcurrentHashMap<Int, ByteArray>()
 
     @Volatile
     private var serverSocket: ServerSocket? = null
@@ -88,8 +90,11 @@ class RemoteServer(
                 val input = BufferedInputStream(s.getInputStream())
                 val req = try {
                     RemoteHttpParser.readRequest(input)
-                } catch (_: IllegalArgumentException) {
-                    writeResponse(s, HttpResponse.json(413, json.encodeToString(RemoteErrorResponse(error = "payload_too_large"))))
+                } catch (e: IllegalArgumentException) {
+                    val isInvalidLength = e.message == "invalid_content_length"
+                    val status = if (isInvalidLength) 400 else 413
+                    val errorCode = if (isInvalidLength) "invalid_content_length" else "payload_too_large"
+                    writeResponse(s, HttpResponse.json(status, json.encodeToString(RemoteErrorResponse(error = errorCode))))
                     return
                 } ?: return
 
@@ -106,23 +111,52 @@ class RemoteServer(
             return HttpResponse.html(RemoteWebFallback.buildHtml(tvName))
         }
 
+        if (req.method == "GET" && req.path.startsWith("/fonts/")) {
+            val fontResId = when (req.path) {
+                "/fonts/vazirmatn-regular.ttf" -> ir.freemovie.tv.core.designsystem.R.font.vazirmatn_regular
+                "/fonts/vazirmatn-medium.ttf" -> ir.freemovie.tv.core.designsystem.R.font.vazirmatn_medium
+                "/fonts/vazirmatn-semibold.ttf" -> ir.freemovie.tv.core.designsystem.R.font.vazirmatn_semibold
+                "/fonts/vazirmatn-bold.ttf" -> ir.freemovie.tv.core.designsystem.R.font.vazirmatn_bold
+                else -> null
+            }
+            if (fontResId != null) {
+                val bytes = fontCache[fontResId] ?: runCatching {
+                    context.resources.openRawResource(fontResId).use { it.readBytes() }
+                }.getOrNull()?.also { fontCache[fontResId] = it }
+                if (bytes != null) {
+                    return HttpResponse.binary(
+                        contentType = "font/ttf",
+                        bytes = bytes,
+                        extraHeaders = mapOf("Cache-Control" to "public, max-age=31536000, immutable"),
+                    )
+                }
+            }
+            return HttpResponse.json(404, json.encodeToString(RemoteErrorResponse(error = "font_not_found")))
+        }
+
         if (req.method == "GET" && req.path == "/api/v1/health") {
             return HttpResponse.json(200, json.encodeToString(RemoteHealthResponse(name = tvName)))
         }
 
         if (req.method == "POST" && req.path == "/api/v1/pair") {
+            if (auth.isLockedOut()) {
+                return HttpResponse.json(429, json.encodeToString(RemotePairResponse(ok = false, error = "too_many_attempts")))
+            }
             val body = runCatching { json.decodeFromString<RemotePairRequest>(req.body) }.getOrNull()
                 ?: return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_json")))
             val token = auth.pair(body.pin, body.deviceName)
-                ?: return HttpResponse.json(401, json.encodeToString(RemotePairResponse(ok = false, error = "invalid_pin")))
+                ?: return HttpResponse.json(
+                    if (auth.isLockedOut()) 429 else 401,
+                    json.encodeToString(RemotePairResponse(ok = false, error = if (auth.isLockedOut()) "too_many_attempts" else "invalid_pin")),
+                )
             RemoteCommandBus.updateStatus(
                 RemoteCommandBus.status.value.copy(pairedCount = auth.pairedCount),
             )
             return HttpResponse.json(200, json.encodeToString(RemotePairResponse(ok = true, token = token, tvName = tvName)))
         }
 
-        // Everything below requires pairing token
-        val token = req.header("X-FM-Token") ?: req.queryParams["token"]
+        // Everything below requires pairing token via header only (never query string)
+        val token = req.header("X-FM-Token")
         if (!auth.isAuthorized(token)) {
             return HttpResponse.json(401, json.encodeToString(RemoteErrorResponse(error = "unauthorized")))
         }

@@ -156,7 +156,7 @@ class AppUpdateManager(
         val request = Request.Builder()
             .url(AppUpdateChecker.LATEST_RELEASE_API_URL)
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "FreeMovieTV/${BuildConfig.VERSION_NAME}")
+            .header("User-Agent", "${if (BuildConfig.IS_MOBILE) "FreeMovie" else "FreeMovieTV"}/${BuildConfig.VERSION_NAME}")
             .build()
         runCatching {
             okHttpClient.newCall(request).execute().use { response ->

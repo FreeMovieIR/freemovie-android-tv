@@ -1,5 +1,6 @@
 package ir.freemovie.tv.update
 
+import ir.freemovie.tv.BuildConfig
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -26,8 +27,8 @@ data class AppUpdateInfo(
 )
 
 object AppUpdateChecker {
-    const val GITHUB_REPO = "FreeMovieIR/freemovie-tv"
-    const val LATEST_RELEASE_API_URL = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
+    val GITHUB_REPO: String = BuildConfig.UPDATE_REPO
+    val LATEST_RELEASE_API_URL: String = "https://api.github.com/repos/$GITHUB_REPO/releases/latest"
     const val WEEK_MS: Long = 7L * 24L * 60L * 60L * 1000L
 
     private val json = Json { ignoreUnknownKeys = true }

@@ -261,4 +261,15 @@
     <string name="settings_update_available">نسخه جدید %1$s موجود است</string>
     <string name="settings_update_failed">بررسی ناموفق بود — اتصال اینترنت را بررسی کنید</string>
     <string name="settings_update_weekly_note">بررسی خودکار هفته‌ای یک‌بار انجام می‌شود و مزاحم تماشا نمی‌شود.</string>
+    <string name="settings_update_direct_link">لینک دانلود آخرین نسخه: %1$s</string>
+    <string name="settings_update_remote_link">لینک دانلود آخرین نسخه ریموت: %1$s</string>
+    <string name="settings_update_open_page">صفحه دانلود</string>
+
+    <!-- Interactive Playback (Bandersnatch) -->
+    <string name="interactive_badge">پخش تعاملی</string>
+    <string name="interactive_detail_hint">این فیلم به‌صورت تعاملی پخش می‌شود: انتخاب‌های داستان روی تصویر نمایش داده می‌شوند و با کنترل تلویزیون یا لمس قابل انتخاب هستند.</string>
+    <string name="interactive_mode_on">تعاملی: روشن</string>
+    <string name="interactive_mode_off">تعاملی: خاموش</string>
+    <string name="interactive_reset">از ابتدا</string>
+    <string name="interactive_reset_done">مسیر و انتخاب‌های فیلم تعاملی بازنشانی شد</string>
 </resources>

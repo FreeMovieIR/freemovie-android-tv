@@ -12,6 +12,7 @@ import ir.freemovie.tv.core.database.DownloadTaskDao
 import ir.freemovie.tv.core.database.DownloadTaskEntity
 import ir.freemovie.tv.core.model.DownloadState
 import ir.freemovie.tv.core.model.DownloadTask
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -45,8 +46,9 @@ class DownloadRepository(
         episodeNumber: Int? = null,
     ): Boolean {
         if (!hasEnoughStorage()) return false
-        val safeId = "${titleId}_${quality}_${seasonNumber ?: 0}_${episodeNumber ?: 0}"
-            .replace(":", "_")
+        val safeId = DownloadWorker.sanitizeTaskId(
+            "${titleId}_${quality}_${seasonNumber ?: 0}_${episodeNumber ?: 0}",
+        )
         val entity = DownloadTaskEntity(
             id = safeId,
             titleId = titleId,
@@ -125,7 +127,14 @@ class DownloadWorker(
 
         val targetDir = File(applicationContext.getExternalFilesDir(null) ?: applicationContext.filesDir, "downloads")
         if (!targetDir.exists()) targetDir.mkdirs()
-        val outFile = File(targetDir, "$taskId.mp4")
+        val safeFileName = "${sanitizeTaskId(taskId)}${resolveExtension(task.url)}"
+        val outFile = File(targetDir, safeFileName)
+        if (!outFile.canonicalPath.startsWith(targetDir.canonicalPath + File.separator)) {
+            downloadTaskDao.updateProgress(
+                taskId, DownloadState.FAILED.name, task.progress, 0L, task.totalBytes, null,
+            )
+            return@withContext Result.failure()
+        }
 
         val existingBytes = if (outFile.exists()) outFile.length() else 0L
         val requestBuilder = Request.Builder().url(task.url)
@@ -135,13 +144,25 @@ class DownloadWorker(
 
         try {
             okHttpClient.newCall(requestBuilder.build()).execute().use { response ->
+                if (response.code == 416 && existingBytes > 0L) {
+                    downloadTaskDao.updateProgress(
+                        taskId, DownloadState.DONE.name, 100, existingBytes, existingBytes, outFile.absolutePath,
+                    )
+                    return@withContext Result.success()
+                }
                 if (!response.isSuccessful) {
                     downloadTaskDao.updateProgress(
                         taskId, DownloadState.FAILED.name, task.progress, existingBytes, task.totalBytes, outFile.absolutePath,
                     )
                     return@withContext Result.failure()
                 }
-                val body = response.body ?: return@withContext Result.failure()
+                val body = response.body
+                if (body == null) {
+                    downloadTaskDao.updateProgress(
+                        taskId, DownloadState.FAILED.name, task.progress, existingBytes, task.totalBytes, outFile.absolutePath,
+                    )
+                    return@withContext Result.failure()
+                }
                 val contentLength = body.contentLength()
                 val append = response.code == 206
                 val total = if (append && contentLength > 0) existingBytes + contentLength else contentLength.takeIf { it > 0 }
@@ -154,7 +175,7 @@ class DownloadWorker(
                             if (isStopped) {
                                 val pct = if (total != null && total > 0) ((saved * 100) / total).toInt().coerceIn(0, 100) else 0
                                 downloadTaskDao.updateProgress(taskId, DownloadState.PAUSED.name, pct, saved, total, outFile.absolutePath)
-                                return@withContext Result.retry()
+                                return@withContext Result.success()
                             }
                             val read = input.read(buffer)
                             if (read == -1) break
@@ -171,6 +192,8 @@ class DownloadWorker(
                 downloadTaskDao.updateProgress(taskId, DownloadState.DONE.name, 100, saved, total ?: saved, outFile.absolutePath)
                 Result.success()
             }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (_: Exception) {
             downloadTaskDao.updateProgress(taskId, DownloadState.FAILED.name, task.progress, outFile.length(), task.totalBytes, outFile.absolutePath)
             Result.failure()
@@ -179,5 +202,22 @@ class DownloadWorker(
 
     companion object {
         const val KEY_TASK_ID = "task_id"
+        private val SAFE_ID_REGEX = Regex("[^A-Za-z0-9._-]")
+        private val ALLOWED_EXTENSIONS = setOf(".mp4", ".mkv", ".webm", ".m4v", ".mov", ".avi", ".ts")
+
+        fun sanitizeTaskId(raw: String): String =
+            raw.replace(SAFE_ID_REGEX, "_")
+                .replace("..", "_")
+                .trim('_')
+                .ifBlank { "download" }
+                .take(120)
+
+        fun resolveExtension(url: String): String {
+            val cleanPath = url.substringBefore('?').substringBefore('#').lowercase()
+            val dotIdx = cleanPath.lastIndexOf('.')
+            if (dotIdx == -1 || dotIdx < cleanPath.lastIndexOf('/')) return ".mp4"
+            val ext = cleanPath.substring(dotIdx)
+            return if (ext in ALLOWED_EXTENSIONS) ext else ".mp4"
+        }
     }
 }
