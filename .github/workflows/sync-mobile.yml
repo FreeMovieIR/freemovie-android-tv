@@ -73,9 +73,10 @@ jobs:
           fi
           STAGE="${RUNNER_TEMP}/mobile-mirror"
           rm -rf "$STAGE"
-          mkdir -p "$STAGE"
-          rsync -a \
+          git clone --depth 1 --branch master "https://x-access-token:${MOBILE_SYNC_TOKEN}@github.com/FreeMovieIR/freemovie-android.git" "$STAGE"
+          rsync -a --delete \
             --exclude '.git' \
+            --exclude '.github/workflows' \
             --exclude '.gradle' \
             --exclude '.kotlin' \
             --exclude 'build' \
@@ -83,19 +84,20 @@ jobs:
             --exclude 'local.properties' \
             --exclude '*.jks' \
             --exclude '*.keystore' \
-            --exclude '.github/workflows/sync-mobile.yml' \
             ./ "$STAGE/"
           if [ -f README.mobile.md ]; then
             cp README.mobile.md "$STAGE/README.md"
           fi
           cd "$STAGE"
-          git init -b master
           git config user.name "freemovie-sync-bot"
           git config user.email "bot@freemovie.ir"
           git add -A
-          git commit -m "chore(sync): mirror freemovie-android-tv @ ${GITHUB_SHA::7}"
-          git remote add origin "https://x-access-token:${MOBILE_SYNC_TOKEN}@github.com/FreeMovieIR/freemovie-android.git"
-          git push --force origin master
+          if git diff --cached --quiet; then
+            echo "Mirror is already up to date."
+          else
+            git commit -m "chore(sync): mirror freemovie-android-tv @ ${GITHUB_SHA::7}"
+            git push origin master
+          fi
 
       - name: Publish GitHub Release on FreeMovieIR/freemovie-android
         if: steps.meta.outputs.is_release == 'true'
