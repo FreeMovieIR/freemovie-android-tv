@@ -2,6 +2,9 @@ package ir.freemovie.tv.remote
 
 import android.content.Context
 import android.os.Build
+import ir.freemovie.tv.core.database.MyListDao
+import ir.freemovie.tv.core.database.TitleDao
+import ir.freemovie.tv.core.database.WatchProgressDao
 import ir.freemovie.tv.data.CatalogRepository
 import java.net.Inet4Address
 import java.net.NetworkInterface
@@ -9,13 +12,24 @@ import java.net.NetworkInterface
 class RemoteManager(
     context: Context,
     catalogRepository: CatalogRepository,
+    watchProgressDao: WatchProgressDao? = null,
+    myListDao: MyListDao? = null,
+    titleDao: TitleDao? = null,
 ) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val tvName = buildTvName()
     private val auth = RemoteAuth(initialPin = prefs.getString(KEY_PIN, null)).also {
         prefs.edit().putString(KEY_PIN, it.pin).apply()
     }
-    private val server = RemoteServer(context.applicationContext, auth, catalogRepository, tvName)
+    private val server = RemoteServer(
+        context = context.applicationContext,
+        auth = auth,
+        catalogRepository = catalogRepository,
+        watchProgressDao = watchProgressDao,
+        myListDao = myListDao,
+        titleDao = titleDao,
+        tvName = tvName,
+    )
     private val nsd = RemoteNsdAdvertiser(context.applicationContext)
 
     fun startIfEnabled() {

@@ -7,6 +7,13 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 
+data class ParsedQrPair(
+    val host: String,
+    val port: Int,
+    val pin: String,
+    val tvName: String = "FreeMovie TV",
+)
+
 object RemoteQrHelper {
     fun buildPairUri(host: String, port: Int, pin: String, tvName: String): String {
         return Uri.Builder()
@@ -18,6 +25,19 @@ object RemoteQrHelper {
             .appendQueryParameter("name", tvName)
             .build()
             .toString()
+    }
+
+    fun parsePairUri(raw: String): ParsedQrPair? {
+        val trimmed = raw.trim()
+        if (!trimmed.startsWith("freemovie://pair", ignoreCase = true)) return null
+        val qIdx = trimmed.indexOf('?')
+        if (qIdx < 0) return null
+        val params = RemoteHttpParser.parseQueryString(trimmed.substring(qIdx + 1))
+        val host = params["host"]?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val port = params["port"]?.toIntOrNull()?.takeIf { it in 1..65535 } ?: RemoteServer.DEFAULT_PORT
+        val pin = params["pin"]?.trim()?.filter(Char::isDigit)?.takeIf { it.length == 6 } ?: return null
+        val tvName = params["name"]?.trim()?.takeIf { it.isNotEmpty() } ?: "FreeMovie TV"
+        return ParsedQrPair(host = host, port = port, pin = pin, tvName = tvName)
     }
 
     fun generateBitmap(content: String, sizePx: Int = 360): Bitmap? {

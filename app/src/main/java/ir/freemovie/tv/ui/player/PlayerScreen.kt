@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -132,6 +133,7 @@ import ir.freemovie.tv.remote.RemoteSubStyleDto
 import ir.freemovie.tv.remote.RemoteTrackDto
 import ir.freemovie.tv.remote.RemoteUiEvent
 import ir.freemovie.tv.remote.RemoteXrayDto
+import ir.freemovie.tv.remote.TvConnectManager
 import ir.freemovie.tv.tv.TvChannelsPlanner
 import ir.freemovie.tv.tv.WatchNextHelper
 import ir.freemovie.tv.ui.mobile.MobilePlayerGestureLayer
@@ -151,14 +153,17 @@ fun PlayerScreen(
     url: String,
     seasonNumber: Int?,
     episodeNumber: Int?,
+    startPositionMs: Long = 0L,
     onBack: () -> Unit = {},
     watchProgressDao: WatchProgressDao = koinInject(),
     catalogRepository: CatalogRepository = koinInject(),
     prefsRepository: UserPreferencesRepository = koinInject(),
+    tvConnectManager: TvConnectManager = koinInject(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val bookmarkStore = remember(context) { BookmarkStore(context) }
+    val tvConnState by tvConnectManager.state.collectAsState()
 
     if (BuildConfig.IS_MOBILE) {
         MobilePlayerOrientationEffect()
@@ -353,6 +358,9 @@ fun PlayerScreen(
             .build()
             .apply {
                 setMediaItem(MediaItem.fromUri(Uri.parse(activeUrl)))
+                if (startPositionMs > 0L) {
+                    seekTo(startPositionMs)
+                }
                 prepare()
                 playWhenReady = true
             }
@@ -974,13 +982,15 @@ fun PlayerScreen(
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !prefs.subtitleEnabled)
                 .build()
         }
-        val saved = watchProgressDao.get(titleId)
-        val sameEpisode = saved != null &&
-            saved.seasonNumber == seasonNumber &&
-            saved.episodeNumber == episodeNumber
-        if (sameEpisode && PlayerLogic.shouldShowResumePrompt(saved.positionSeconds, saved.durationSeconds)) {
-            resumePositionMs = saved.positionSeconds * 1000L
-            showResumePrompt = true
+        if (startPositionMs <= 0L) {
+            val saved = watchProgressDao.get(titleId)
+            val sameEpisode = saved != null &&
+                saved.seasonNumber == seasonNumber &&
+                saved.episodeNumber == episodeNumber
+            if (sameEpisode && PlayerLogic.shouldShowResumePrompt(saved.positionSeconds, saved.durationSeconds)) {
+                resumePositionMs = saved.positionSeconds * 1000L
+                showResumePrompt = true
+            }
         }
     }
 
@@ -1745,6 +1755,30 @@ fun PlayerScreen(
                         }
                         if (audioBoostDb > 0) {
                             StatusChip(text = stringResource(R.string.player_audio_boost_db, PersianFormatters.formatNumber(audioBoostDb)), accent = true)
+                        }
+                        if (BuildConfig.IS_MOBILE && tvConnState.isConnected && activeUrl.startsWith("http")) {
+                            FmActionButton(
+                                label = "انتقال به TV",
+                                primary = false,
+                                onClick = {
+                                    val posMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                                    exoPlayer.pause()
+                                    saveProgressNow()
+                                    val parts = titleId.split(":")
+                                    val safeType = if (parts.firstOrNull().equals("tv", ignoreCase = true)) "tv" else "movie"
+                                    val safeTmdbId = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                                    tvConnectManager.castToTv(
+                                        type = safeType,
+                                        tmdbId = safeTmdbId,
+                                        title = title,
+                                        url = activeUrl,
+                                        season = activeSeason,
+                                        episode = activeEpisode,
+                                        startPositionMs = posMs,
+                                    )
+                                    transientNotice = "در حال انتقال به تلویزیون…"
+                                },
+                            )
                         }
                         if (playbackSpeed != 1.0f) {
                             StatusChip(text = PlayerLogic.formatPlaybackSpeedLabel(playbackSpeed), accent = true)

@@ -43,6 +43,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
+import ir.freemovie.tv.BuildConfig
 import ir.freemovie.tv.R
 import ir.freemovie.tv.core.database.MyListDao
 import ir.freemovie.tv.core.database.MyListEntity
@@ -67,6 +68,9 @@ import ir.freemovie.tv.core.network.AppResult
 import ir.freemovie.tv.data.CatalogRepository
 import ir.freemovie.tv.data.DownloadRepository
 import ir.freemovie.tv.data.TitleDetailsBundle
+import ir.freemovie.tv.remote.RemoteQueueItemDto
+import ir.freemovie.tv.remote.TvConnectManager
+import org.koin.compose.koinInject
 import ir.freemovie.tv.ui.cinephile.rememberAmbientColor
 import ir.freemovie.tv.ui.player.interactive.BandersnatchEngine
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -164,6 +168,9 @@ fun DetailScreen(
     val watchedKeys by viewModel.watchedKeys.collectAsState()
     val inMyList by viewModel.isInMyList.collectAsState()
     val noticeRes by viewModel.noticeRes.collectAsState()
+    val tvConnectManager: TvConnectManager = koinInject()
+    val tvConnState by tvConnectManager.state.collectAsState()
+    val canCastToTv = BuildConfig.IS_MOBILE && tvConnState.isConnected
 
     val heroUrl = (state as? DetailUiState.Content)?.bundle?.title?.let {
         viewModel.imageConfig.backdropUrl(it.backdropPath, "w780")
@@ -394,6 +401,34 @@ fun DetailScreen(
                                     link = link,
                                     onPlay = { onPlay(title.key, title.title, link.url, null, null) },
                                     onDownload = { viewModel.startDownload(link.quality, link.url) },
+                                    onCastToTv = if (canCastToTv) {
+                                        {
+                                            tvConnectManager.castToTv(
+                                                type = "movie",
+                                                tmdbId = title.tmdbId,
+                                                title = title.title,
+                                                url = link.url,
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                    onAddToTvQueue = if (canCastToTv) {
+                                        {
+                                            tvConnectManager.addToQueue(
+                                                RemoteQueueItemDto(
+                                                    id = "${title.key}:${link.quality}",
+                                                    type = "movie",
+                                                    tmdbId = title.tmdbId,
+                                                    title = title.title,
+                                                    url = link.url,
+                                                    posterUrl = viewModel.imageConfig.posterUrl(title.posterPath),
+                                                ),
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
                                 )
                             }
                         }
@@ -700,38 +735,59 @@ private fun DownloadLinkRow(
     link: DownloadLink,
     onPlay: () -> Unit,
     onDownload: () -> Unit,
+    onCastToTv: (() -> Unit)? = null,
+    onAddToTvQueue: (() -> Unit)? = null,
 ) {
-    Row(
+    val isCompact = LocalCompactLayout.current
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(FmSpacing.CardRadius))
             .background(FmColors.Surface)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = if (isCompact) 14.dp else 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (link.quality.isNotBlank()) {
-            FmQualityBadge(quality = link.quality)
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            if (!link.hint.isNullOrBlank()) {
-                Text(
-                    text = link.hint.orEmpty(),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = FmColors.TextPrimary,
-                )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (link.quality.isNotBlank()) {
+                FmQualityBadge(quality = link.quality)
             }
-            if (!link.size.isNullOrBlank()) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column(modifier = Modifier.weight(1f)) {
+                if (!link.hint.isNullOrBlank()) {
                     Text(
-                        text = link.size.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = FmColors.TextMuted,
+                        text = link.hint.orEmpty(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = FmColors.TextPrimary,
                     )
+                }
+                if (!link.size.isNullOrBlank()) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Text(
+                            text = link.size.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = FmColors.TextMuted,
+                        )
+                    }
+                }
+            }
+            FmActionButton(label = stringResource(R.string.detail_play), onClick = onPlay, primary = true)
+            FmActionButton(label = stringResource(R.string.detail_download), onClick = onDownload)
+        }
+        if (onCastToTv != null || onAddToTvQueue != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (onCastToTv != null) {
+                    FmActionButton(label = "پخش روی TV", onClick = onCastToTv, primary = false)
+                }
+                if (onAddToTvQueue != null) {
+                    FmActionButton(label = "افزودن به صف TV", onClick = onAddToTvQueue, primary = false)
                 }
             }
         }
-        FmActionButton(label = stringResource(R.string.detail_play), onClick = onPlay, primary = true)
-        FmActionButton(label = stringResource(R.string.detail_download), onClick = onDownload)
     }
 }

@@ -31,6 +31,9 @@ data class UserPreferences(
     val cachedUpdateTag: String = "",
     val cachedUpdateUrl: String = "",
     val cachedUpdateNotes: String = "",
+    val tviMcpToken: String = "",
+    val tviMcpConnected: Boolean = false,
+    val tviMcpLastSyncAtMs: Long = 0L,
 )
 
 private val Context.fmDataStore: DataStore<Preferences> by preferencesDataStore(name = "freemovie_prefs")
@@ -57,6 +60,9 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val CACHED_UPDATE_TAG = stringPreferencesKey("cachedUpdateTag")
         val CACHED_UPDATE_URL = stringPreferencesKey("cachedUpdateUrl")
         val CACHED_UPDATE_NOTES = stringPreferencesKey("cachedUpdateNotes")
+        val TVI_MCP_TOKEN = stringPreferencesKey("tviMcpToken")
+        val TVI_MCP_CONNECTED = booleanPreferencesKey("tviMcpConnected")
+        val TVI_MCP_LAST_SYNC_AT_MS = longPreferencesKey("tviMcpLastSyncAtMs")
     }
 
     val preferences: Flow<UserPreferences> = dataStore.data.map { prefs ->
@@ -79,6 +85,9 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             cachedUpdateTag = prefs[Keys.CACHED_UPDATE_TAG] ?: "",
             cachedUpdateUrl = prefs[Keys.CACHED_UPDATE_URL] ?: "",
             cachedUpdateNotes = prefs[Keys.CACHED_UPDATE_NOTES] ?: "",
+            tviMcpToken = prefs[Keys.TVI_MCP_TOKEN] ?: "",
+            tviMcpConnected = prefs[Keys.TVI_MCP_CONNECTED] ?: false,
+            tviMcpLastSyncAtMs = prefs[Keys.TVI_MCP_LAST_SYNC_AT_MS] ?: 0L,
         )
     }
 
@@ -150,5 +159,33 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun snoozeUpdatePrompt(dismissedAtMs: Long) {
         dataStore.edit { it[Keys.LAST_UPDATE_DISMISSED_AT_MS] = dismissedAtMs }
+    }
+
+    suspend fun setTviMcpToken(token: String) {
+        val trimmed = token.trim()
+        dataStore.edit { prefs ->
+            prefs[Keys.TVI_MCP_TOKEN] = trimmed
+            if (trimmed.isEmpty()) {
+                prefs[Keys.TVI_MCP_CONNECTED] = false
+                prefs[Keys.TVI_MCP_LAST_SYNC_AT_MS] = 0L
+            }
+        }
+    }
+
+    suspend fun setTviConnectionState(connected: Boolean, lastSyncAtMs: Long? = null) {
+        dataStore.edit { prefs ->
+            prefs[Keys.TVI_MCP_CONNECTED] = connected
+            if (lastSyncAtMs != null) {
+                prefs[Keys.TVI_MCP_LAST_SYNC_AT_MS] = lastSyncAtMs
+            }
+        }
+    }
+
+    suspend fun clearTviConnection() {
+        dataStore.edit { prefs ->
+            prefs[Keys.TVI_MCP_TOKEN] = ""
+            prefs[Keys.TVI_MCP_CONNECTED] = false
+            prefs[Keys.TVI_MCP_LAST_SYNC_AT_MS] = 0L
+        }
     }
 }

@@ -39,7 +39,7 @@ abstract class FreeMovieDatabase : RoomDatabase() {
                     context.applicationContext,
                     FreeMovieDatabase::class.java,
                     "freemovie_tv.db",
-                ).fallbackToDestructiveMigration().build().also { instance = it }
+                ).fallbackToDestructiveMigration(dropAllTables = true).build().also { instance = it }
             }
     }
 }

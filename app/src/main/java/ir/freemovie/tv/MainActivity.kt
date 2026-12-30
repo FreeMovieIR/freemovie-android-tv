@@ -29,9 +29,12 @@ import androidx.navigation.navArgument
 import ir.freemovie.tv.core.designsystem.theme.FmColors
 import ir.freemovie.tv.core.designsystem.theme.FmTheme
 import ir.freemovie.tv.core.designsystem.theme.LocalCompactLayout
+import ir.freemovie.tv.remote.ParsedQrPair
 import ir.freemovie.tv.remote.RemoteCommandBus
 import ir.freemovie.tv.remote.RemoteManager
+import ir.freemovie.tv.remote.RemoteQrHelper
 import ir.freemovie.tv.remote.RemoteUiEvent
+import ir.freemovie.tv.remote.TvConnectManager
 import ir.freemovie.tv.ui.cinephile.PassportScreen
 import ir.freemovie.tv.ui.cinephile.PassportViewModel
 import ir.freemovie.tv.ui.cinephile.RouletteScreen
@@ -56,11 +59,16 @@ import java.io.File
 
 class MainActivity : ComponentActivity() {
     private val pendingDeepLink = mutableStateOf<Pair<String, Int>?>(null)
+    private val pendingPairLink = mutableStateOf<ParsedQrPair?>(null)
     private val remoteManager: RemoteManager by inject()
+    private val tvConnectManager: TvConnectManager by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingDeepLink.value = parseDetailDeepLink(intent)
+        if (BuildConfig.IS_MOBILE) {
+            pendingPairLink.value = parsePairDeepLink(intent)
+        }
         if (!BuildConfig.IS_MOBILE) {
             remoteManager.startIfEnabled()
         }
@@ -69,6 +77,11 @@ class MainActivity : ComponentActivity() {
                 FreeMovieNavHost(
                     deepLinkTarget = pendingDeepLink.value,
                     onDeepLinkConsumed = { pendingDeepLink.value = null },
+                    pairLinkTarget = pendingPairLink.value,
+                    onPairLinkConsumed = { target ->
+                        pendingPairLink.value = null
+                        tvConnectManager.pair(target.host, target.port, target.pin)
+                    },
                     onDispatchRemoteKey = { key -> dispatchRemoteKey(key) },
                 )
             }
@@ -101,6 +114,14 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         parseDetailDeepLink(intent)?.let { pendingDeepLink.value = it }
+        if (BuildConfig.IS_MOBILE) {
+            parsePairDeepLink(intent)?.let { pendingPairLink.value = it }
+        }
+    }
+
+    private fun parsePairDeepLink(intent: Intent?): ParsedQrPair? {
+        val raw = intent?.data?.toString() ?: return null
+        return RemoteQrHelper.parsePairUri(raw)
     }
 
     private fun parseDetailDeepLink(intent: Intent?): Pair<String, Int>? {
@@ -147,6 +168,8 @@ private object Routes {
 private fun FreeMovieNavHost(
     deepLinkTarget: Pair<String, Int>? = null,
     onDeepLinkConsumed: () -> Unit = {},
+    pairLinkTarget: ParsedQrPair? = null,
+    onPairLinkConsumed: (ParsedQrPair) -> Unit = {},
     onDispatchRemoteKey: (String) -> Unit = {},
 ) {
     val navController = rememberNavController()
@@ -239,6 +262,15 @@ private fun FreeMovieNavHost(
                 launchSingleTop = true
             }
             onDeepLinkConsumed()
+        }
+    }
+
+    LaunchedEffect(pairLinkTarget) {
+        pairLinkTarget?.let { target ->
+            onPairLinkConsumed(target)
+            navController.navigate(Routes.TV_CONNECT) {
+                launchSingleTop = true
+            }
         }
     }
 

@@ -3,14 +3,20 @@ package ir.freemovie.tv.remote
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
+import ir.freemovie.tv.core.database.MyListDao
+import ir.freemovie.tv.core.database.TitleDao
+import ir.freemovie.tv.core.database.WatchProgressDao
 import ir.freemovie.tv.core.model.Title
 import ir.freemovie.tv.core.model.TitleType
 import ir.freemovie.tv.core.network.AppResult
 import ir.freemovie.tv.data.CatalogRepository
+import ir.freemovie.tv.remote.RemoteSyncMerger.toEntity
+import ir.freemovie.tv.remote.RemoteSyncMerger.toSyncDto
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.encodeToString
@@ -25,6 +31,9 @@ class RemoteServer(
     private val context: Context,
     private val auth: RemoteAuth,
     private val catalogRepository: CatalogRepository,
+    private val watchProgressDao: WatchProgressDao? = null,
+    private val myListDao: MyListDao? = null,
+    private val titleDao: TitleDao? = null,
     private val tvName: String = "FreeMovie TV",
 ) {
     private val json = Json {
@@ -174,6 +183,8 @@ class RemoteServer(
             req.method == "GET" && req.path == "/api/v1/catalog/trending" -> handleTrending()
             req.method == "GET" && req.path == "/api/v1/catalog/search" -> handleSearch(req)
             req.method == "GET" && req.path == "/api/v1/catalog/links" -> handleLinks(req)
+            req.method == "GET" && req.path == "/api/v1/sync/snapshot" -> handleSyncSnapshot()
+            req.method == "POST" && req.path == "/api/v1/sync/merge" -> handleSyncMerge(req)
             else -> HttpResponse.json(404, json.encodeToString(RemoteErrorResponse(error = "not_found")))
         }
     }
@@ -394,6 +405,63 @@ class RemoteServer(
                     json.encodeToString(RemoteLinksResponse(ok = false, tmdbId = tmdbId, type = type.name.lowercase(), error = "links_unavailable")),
                 )
             }
+        }
+    }
+
+    private suspend fun buildSyncSnapshot(): RemoteSyncSnapshotResponse {
+        val progress = watchProgressDao?.observeAll()?.first()?.map { it.toSyncDto() }.orEmpty()
+        val myList = myListDao?.observeAll()?.first()?.map { it.toSyncDto() }.orEmpty()
+        val titleIds = (progress.map { it.titleId } + myList.map { it.titleId })
+            .mapNotNull { it.split(":").getOrNull(1)?.toIntOrNull() }
+            .distinct()
+        val titles = titleIds.mapNotNull { tmdbId ->
+            titleDao?.getById(tmdbId)?.toSyncDto()
+        }
+        return RemoteSyncSnapshotResponse(
+            ok = true,
+            progress = progress,
+            myList = myList,
+            titles = titles,
+            syncedAtMs = System.currentTimeMillis(),
+        )
+    }
+
+    private suspend fun handleSyncSnapshot(): HttpResponse {
+        val snapshot = runCatching { buildSyncSnapshot() }.getOrElse {
+            return HttpResponse.json(500, json.encodeToString(RemoteSyncSnapshotResponse(ok = false, error = "sync_failed")))
+        }
+        return HttpResponse.json(200, json.encodeToString(snapshot))
+    }
+
+    private suspend fun handleSyncMerge(req: ParsedHttpRequest): HttpResponse {
+        val body = runCatching { json.decodeFromString<RemoteSyncMergeRequest>(req.body) }.getOrNull()
+            ?: return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_json")))
+        return runCatching {
+            val localProgress = watchProgressDao?.observeAll()?.first()?.map { it.toSyncDto() }.orEmpty()
+            val localMyList = myListDao?.observeAll()?.first()?.map { it.toSyncDto() }.orEmpty()
+            val mergedProgress = RemoteSyncMerger.mergeProgress(localProgress, body.progress)
+            val mergedMyList = RemoteSyncMerger.mergeMyList(localMyList, body.myList)
+
+            if (body.titles.isNotEmpty() && titleDao != null) {
+                val safeTitles = body.titles.filter { it.tmdbId > 0 && it.title.isNotBlank() }.take(300)
+                if (safeTitles.isNotEmpty()) {
+                    titleDao.upsertAll(safeTitles.map { it.toEntity() })
+                }
+            }
+            watchProgressDao?.let { dao ->
+                for (item in mergedProgress.take(300)) {
+                    dao.upsert(item.toEntity())
+                }
+            }
+            myListDao?.let { dao ->
+                for (item in mergedMyList.take(300)) {
+                    dao.add(item.toEntity())
+                }
+            }
+            val response = buildSyncSnapshot()
+            HttpResponse.json(200, json.encodeToString(response))
+        }.getOrElse {
+            HttpResponse.json(500, json.encodeToString(RemoteSyncSnapshotResponse(ok = false, error = "merge_failed")))
         }
     }
 

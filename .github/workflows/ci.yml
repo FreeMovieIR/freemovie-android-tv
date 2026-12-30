@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [ main, "001-tv-app" ]
+    branches: [ main, master, "001-tv-app" ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, master ]
 
 jobs:
   build-and-test:

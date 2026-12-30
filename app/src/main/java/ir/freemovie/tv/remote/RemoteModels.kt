@@ -82,6 +82,7 @@ data class RemoteCastRequest(
     val url: String = "",
     val season: Int? = null,
     val episode: Int? = null,
+    val startPositionMs: Long = 0L,
 )
 
 @Serializable
@@ -237,4 +238,52 @@ data class RemoteLinksResponse(
     val links: List<RemoteLinkDto> = emptyList(),
     val seasons: List<RemoteSeasonDto> = emptyList(),
     val error: String = "",
+)
+
+@Serializable
+data class RemoteSyncProgressDto(
+    val titleId: String,
+    val seasonNumber: Int? = null,
+    val episodeNumber: Int? = null,
+    val positionSeconds: Long = 0L,
+    val durationSeconds: Long = 0L,
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
+data class RemoteSyncMyListDto(
+    val titleId: String,
+    val addedAt: Long = 0L,
+)
+
+@Serializable
+data class RemoteSyncTitleDto(
+    val tmdbId: Int,
+    val type: String = "movie",
+    val title: String,
+    val titleEn: String? = null,
+    val year: Int? = null,
+    val posterPath: String? = null,
+    val backdropPath: String? = null,
+    val overview: String? = null,
+    val rating: Double? = null,
+    val genresCsv: String = "",
+    val updatedAt: Long = 0L,
+)
+
+@Serializable
+data class RemoteSyncSnapshotResponse(
+    val ok: Boolean = true,
+    val progress: List<RemoteSyncProgressDto> = emptyList(),
+    val myList: List<RemoteSyncMyListDto> = emptyList(),
+    val titles: List<RemoteSyncTitleDto> = emptyList(),
+    val syncedAtMs: Long = 0L,
+    val error: String = "",
+)
+
+@Serializable
+data class RemoteSyncMergeRequest(
+    val progress: List<RemoteSyncProgressDto> = emptyList(),
+    val myList: List<RemoteSyncMyListDto> = emptyList(),
+    val titles: List<RemoteSyncTitleDto> = emptyList(),
 )

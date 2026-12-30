@@ -1,6 +1,7 @@
 package ir.freemovie.tv.core.datastore
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,5 +14,8 @@ class UserPreferencesTest {
         assertTrue(prefs.autoPlayNext)
         assertTrue(prefs.subtitleEnabled)
         assertEquals("fa", prefs.subtitleLanguage)
+        assertEquals("", prefs.tviMcpToken)
+        assertFalse(prefs.tviMcpConnected)
+        assertEquals(0L, prefs.tviMcpLastSyncAtMs)
     }
 }

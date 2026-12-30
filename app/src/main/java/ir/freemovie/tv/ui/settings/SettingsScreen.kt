@@ -323,46 +323,7 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = FmColors.Accent,
                     )
-                    if (BuildConfig.IS_MOBILE) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(FmSpacing.CardRadius))
-                    .background(FmColors.Surface)
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "اتصال به تلویزیون (همراه سینمایی)",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = FmColors.Accent,
-                        )
-                        Text(
-                            text = when {
-                                tvConnState.isConnected -> "متصل به ${tvConnState.pairedTv?.tvName}"
-                                tvConnState.pairedTv != null -> "جفت‌شده با ${tvConnState.pairedTv?.tvName} (در انتظار اتصال)"
-                                else -> "کنترل پخش، انتقال تصویر و همگام‌سازی ادامه تماشا روی وای‌فای"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = FmColors.TextMuted,
-                        )
-                    }
-                    FmActionButton(
-                        label = if (tvConnState.isConnected) "مدیریت اتصال" else "اتصال",
-                        primary = tvConnState.isConnected,
-                        onClick = onOpenTvConnect,
-                    )
-                }
-            }
-        }
-
-        if (!BuildConfig.IS_MOBILE) {
+                    if (!BuildConfig.IS_MOBILE) {
                         Text(
                             text = stringResource(R.string.settings_update_remote_link, "https://github.com/FreeMovieIR/freemovie-android-tv-remote/releases/latest"),
                             style = MaterialTheme.typography.bodySmall,
