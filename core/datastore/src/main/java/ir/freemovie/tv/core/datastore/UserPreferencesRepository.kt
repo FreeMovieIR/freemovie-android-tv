@@ -12,9 +12,38 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
+object PreferredQuality {
+    const val Q1080P = "1080p"
+    const val Q720P = "720p"
+    const val Q480P = "480p"
+    const val AUTO = "auto"
+    const val DEFAULT = Q1080P
+
+    val OPTIONS: List<String> = listOf(Q1080P, Q720P, Q480P, AUTO)
+
+    fun normalize(raw: String?): String {
+        val candidate = raw?.trim()?.lowercase()
+        return if (candidate in OPTIONS) candidate!! else DEFAULT
+    }
+}
+
+object MetadataLanguage {
+    const val EN = "en-US"
+    const val FA = "fa-IR"
+    const val DEFAULT = EN
+
+    val OPTIONS: List<String> = listOf(EN, FA)
+
+    fun normalize(raw: String?): String {
+        val candidate = raw?.trim()
+        return if (candidate in OPTIONS) candidate!! else DEFAULT
+    }
+}
+
 data class UserPreferences(
     val language: String = "fa",
-    val preferredQuality: String = "1080p",
+    val metadataLanguage: String = MetadataLanguage.DEFAULT,
+    val preferredQuality: String = PreferredQuality.DEFAULT,
     val autoPlayNext: Boolean = true,
     val subtitleEnabled: Boolean = true,
     val subtitleLanguage: String = "fa",
@@ -43,6 +72,7 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
 
     private object Keys {
         val LANGUAGE = stringPreferencesKey("language")
+        val METADATA_LANGUAGE = stringPreferencesKey("metadataLanguage")
         val PREFERRED_QUALITY = stringPreferencesKey("preferredQuality")
         val AUTO_PLAY_NEXT = booleanPreferencesKey("autoPlayNext")
         val SUBTITLE_ENABLED = booleanPreferencesKey("subtitleEnabled")
@@ -68,7 +98,8 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
     val preferences: Flow<UserPreferences> = dataStore.data.map { prefs ->
         UserPreferences(
             language = prefs[Keys.LANGUAGE] ?: "fa",
-            preferredQuality = prefs[Keys.PREFERRED_QUALITY] ?: "1080p",
+            metadataLanguage = MetadataLanguage.normalize(prefs[Keys.METADATA_LANGUAGE]),
+            preferredQuality = PreferredQuality.normalize(prefs[Keys.PREFERRED_QUALITY]),
             autoPlayNext = prefs[Keys.AUTO_PLAY_NEXT] ?: true,
             subtitleEnabled = prefs[Keys.SUBTITLE_ENABLED] ?: true,
             subtitleLanguage = prefs[Keys.SUBTITLE_LANGUAGE] ?: "fa",
@@ -95,8 +126,12 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[Keys.LANGUAGE] = language }
     }
 
+    suspend fun setMetadataLanguage(language: String) {
+        dataStore.edit { it[Keys.METADATA_LANGUAGE] = MetadataLanguage.normalize(language) }
+    }
+
     suspend fun setPreferredQuality(quality: String) {
-        dataStore.edit { it[Keys.PREFERRED_QUALITY] = quality }
+        dataStore.edit { it[Keys.PREFERRED_QUALITY] = PreferredQuality.normalize(quality) }
     }
 
     suspend fun setAutoPlayNext(enabled: Boolean) {

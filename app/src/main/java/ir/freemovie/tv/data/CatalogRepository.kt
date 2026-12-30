@@ -18,7 +18,9 @@ import ir.freemovie.tv.core.network.NetworkFactory
 import ir.freemovie.tv.core.network.directlinks.DirectLinksApi
 import ir.freemovie.tv.core.network.directlinks.DirectLinksParser
 import ir.freemovie.tv.core.network.directlinks.TitleMatcher
+import ir.freemovie.tv.core.datastore.UserPreferencesRepository
 import ir.freemovie.tv.core.network.tmdb.TmdbApi
+import kotlinx.coroutines.flow.first
 import ir.freemovie.tv.core.network.tmdb.TmdbPageDto
 import ir.freemovie.tv.core.network.withRetry
 import kotlinx.coroutines.async
@@ -51,11 +53,15 @@ class CatalogRepository(
     private val cacheStore: CacheStore,
     private val titleDao: TitleDao,
     private val downloadLinkDao: DownloadLinkDao,
+    private val prefsRepository: UserPreferencesRepository? = null,
 ) {
     private val titleListSerializer = ListSerializer(Title.serializer())
     private val linkListSerializer = ListSerializer(DownloadLink.serializer())
     private val seasonListSerializer = ListSerializer(Season.serializer())
     private val json = NetworkFactory.json
+
+    private suspend fun tmdbLanguage(): String =
+        prefsRepository?.preferences?.first()?.metadataLanguage ?: config.tmdbLanguage
 
     suspend fun loadHomeCatalog(forceRefresh: Boolean = false): AppResult<HomeCatalog> = coroutineScope {
         if (!config.isTmdbConfigured) {
@@ -67,9 +73,10 @@ class CatalogRepository(
             }
         }
 
-        val moviesDeferred = async { fetchRow("home:trending_movies", TitleType.MOVIE) { tmdbApi.trendingMovies(config.tmdbApiKey) } }
-        val tvDeferred = async { fetchRow("home:trending_tv", TitleType.TV) { tmdbApi.trendingTv(config.tmdbApiKey) } }
-        val nowPlayingDeferred = async { fetchRow("home:now_playing", TitleType.MOVIE) { tmdbApi.nowPlayingMovies(config.tmdbApiKey) } }
+        val lang = tmdbLanguage()
+        val moviesDeferred = async { fetchRow("home:trending_movies:$lang", TitleType.MOVIE) { tmdbApi.trendingMovies(config.tmdbApiKey, language = lang) } }
+        val tvDeferred = async { fetchRow("home:trending_tv:$lang", TitleType.TV) { tmdbApi.trendingTv(config.tmdbApiKey, language = lang) } }
+        val nowPlayingDeferred = async { fetchRow("home:now_playing:$lang", TitleType.MOVIE) { tmdbApi.nowPlayingMovies(config.tmdbApiKey, language = lang) } }
 
         val movies = moviesDeferred.await()
         val tv = tvDeferred.await()
@@ -161,9 +168,9 @@ class CatalogRepository(
 
         val detailResult = withRetry {
             val dto = if (type == TitleType.MOVIE) {
-                tmdbApi.movieDetail(id = tmdbId, apiKey = config.tmdbApiKey)
+                tmdbApi.movieDetail(id = tmdbId, apiKey = config.tmdbApiKey, language = tmdbLanguage())
             } else {
-                tmdbApi.tvDetail(id = tmdbId, apiKey = config.tmdbApiKey)
+                tmdbApi.tvDetail(id = tmdbId, apiKey = config.tmdbApiKey, language = tmdbLanguage())
             }
             dto.toDomain(type)
         }
@@ -290,7 +297,8 @@ class CatalogRepository(
                 ?.let { return AppResult.Success(it) }
         }
 
-        return when (val res = withRetry { tmdbApi.searchMulti(query = trimmed, apiKey = config.tmdbApiKey) }) {
+        val lang = tmdbLanguage()
+        return when (val res = withRetry { tmdbApi.searchMulti(query = trimmed, apiKey = config.tmdbApiKey, language = lang) }) {
             is AppResult.Success -> {
                 val mapped = res.data.results
                     .filter { it.mediaType == "movie" || it.mediaType == "tv" }
@@ -331,9 +339,9 @@ class CatalogRepository(
         }
         return withRetry {
             val detail = if (type == TitleType.MOVIE) {
-                tmdbApi.movieDetail(id = tmdbId, apiKey = config.tmdbApiKey)
+                tmdbApi.movieDetail(id = tmdbId, apiKey = config.tmdbApiKey, language = tmdbLanguage())
             } else {
-                tmdbApi.tvDetail(id = tmdbId, apiKey = config.tmdbApiKey)
+                tmdbApi.tvDetail(id = tmdbId, apiKey = config.tmdbApiKey, language = tmdbLanguage())
             }
             val cast = detail.credits?.cast
                 ?.sortedBy { it.order }
@@ -345,7 +353,7 @@ class CatalogRepository(
 
             val collectionParts = if (collectionSummary != null) {
                 runCatching {
-                    tmdbApi.collection(id = collectionSummary.id, apiKey = config.tmdbApiKey)
+                    tmdbApi.collection(id = collectionSummary.id, apiKey = config.tmdbApiKey, language = tmdbLanguage())
                         .parts
                         .map { it.toDomain(TitleType.MOVIE) }
                         .filter { it.title.isNotBlank() }
@@ -357,7 +365,7 @@ class CatalogRepository(
 
             val directorMovies = if (director != null) {
                 runCatching {
-                    tmdbApi.personMovieCredits(id = director.id, apiKey = config.tmdbApiKey)
+                    tmdbApi.personMovieCredits(id = director.id, apiKey = config.tmdbApiKey, language = tmdbLanguage())
                         .crew
                         .mapNotNull { dto -> dto.toDomain()?.let { it to dto.popularity } }
                         .filter { (t, _) -> t.tmdbId != tmdbId && t.posterPath != null }
@@ -396,10 +404,12 @@ class CatalogRepository(
         if (!config.isTmdbConfigured) {
             return AppResult.Failure(AppError.NotConfigured)
         }
+        val lang = tmdbLanguage()
         return when (
             val res = withRetry {
                 tmdbApi.discoverMovies(
                     apiKey = config.tmdbApiKey,
+                    language = lang,
                     withGenres = withGenres,
                     runtimeLte = runtimeLte,
                     runtimeGte = runtimeGte,

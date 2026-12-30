@@ -24,6 +24,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,11 +69,15 @@ import ir.freemovie.tv.core.model.TitleExtras
 import ir.freemovie.tv.core.model.TitleType
 import ir.freemovie.tv.core.network.AppError
 import ir.freemovie.tv.core.network.AppResult
+import ir.freemovie.tv.core.network.tvi.TviMcpResult
+import ir.freemovie.tv.core.datastore.UserPreferences
+import ir.freemovie.tv.core.datastore.UserPreferencesRepository
 import ir.freemovie.tv.data.CatalogRepository
 import ir.freemovie.tv.data.DownloadRepository
 import ir.freemovie.tv.data.TitleDetailsBundle
 import ir.freemovie.tv.remote.RemoteQueueItemDto
 import ir.freemovie.tv.remote.TvConnectManager
+import ir.freemovie.tv.tvi.TviSyncManager
 import org.koin.compose.koinInject
 import ir.freemovie.tv.ui.cinephile.rememberAmbientColor
 import ir.freemovie.tv.ui.player.interactive.BandersnatchEngine
@@ -171,6 +179,11 @@ fun DetailScreen(
     val tvConnectManager: TvConnectManager = koinInject()
     val tvConnState by tvConnectManager.state.collectAsState()
     val canCastToTv = BuildConfig.IS_MOBILE && tvConnState.isConnected
+    val prefsRepository: UserPreferencesRepository = koinInject()
+    val prefs by prefsRepository.preferences.collectAsState(initial = UserPreferences())
+    val tviSyncManager: TviSyncManager = koinInject()
+    val tviScope = rememberCoroutineScope()
+    var tviActionFeedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
 
     val heroUrl = (state as? DetailUiState.Content)?.bundle?.title?.let {
         viewModel.imageConfig.backdropUrl(it.backdropPath, "w780")
@@ -318,6 +331,75 @@ fun DetailScreen(
                                     FmActionButton(
                                         label = stringResource(R.string.refresh),
                                         onClick = { viewModel.load(true) },
+                                    )
+                                    if (prefs.tviMcpToken.isNotEmpty()) {
+                                        val queryTitle = title.titleEn?.takeIf { it.isNotBlank() } ?: title.title
+                                        val releaseYear = title.year
+                                        if (title.type == TitleType.MOVIE) {
+                                            FmActionButton(
+                                                label = stringResource(R.string.tvi_mark_watched),
+                                                onClick = {
+                                                    tviScope.launch {
+                                                        tviActionFeedback = when (val r = tviSyncManager.markMovieStatus(queryTitle, "watched", year = releaseYear)) {
+                                                            is TviMcpResult.Success -> r.data to false
+                                                            is TviMcpResult.Error -> r.message to true
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                            FmActionButton(
+                                                label = stringResource(R.string.tvi_add_watchlist),
+                                                onClick = {
+                                                    tviScope.launch {
+                                                        tviActionFeedback = when (val r = tviSyncManager.markMovieStatus(queryTitle, "watchlist", year = releaseYear)) {
+                                                            is TviMcpResult.Success -> r.data to false
+                                                            is TviMcpResult.Error -> r.message to true
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                        } else {
+                                            FmActionButton(
+                                                label = stringResource(R.string.tvi_mark_watched),
+                                                onClick = {
+                                                    tviScope.launch {
+                                                        tviActionFeedback = when (val r = tviSyncManager.markSeriesWatched(queryTitle)) {
+                                                            is TviMcpResult.Success -> r.data to false
+                                                            is TviMcpResult.Error -> r.message to true
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                            FmActionButton(
+                                                label = stringResource(R.string.tvi_unmark_watched),
+                                                onClick = {
+                                                    tviScope.launch {
+                                                        tviActionFeedback = when (val r = tviSyncManager.unmarkSeriesWatched(queryTitle)) {
+                                                            is TviMcpResult.Success -> r.data to false
+                                                            is TviMcpResult.Error -> r.message to true
+                                                        }
+                                                    }
+                                                },
+                                            )
+                                        }
+                                        FmActionButton(
+                                            label = stringResource(R.string.tvi_toggle_favorite),
+                                            onClick = {
+                                                tviScope.launch {
+                                                    tviActionFeedback = when (val r = tviSyncManager.toggleFavorite(queryTitle)) {
+                                                        is TviMcpResult.Success -> r.data to false
+                                                        is TviMcpResult.Error -> r.message to true
+                                                    }
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                                tviActionFeedback?.let { (msg, isErr) ->
+                                    Text(
+                                        text = msg,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isErr) FmColors.Error else FmColors.Accent2,
                                     )
                                 }
                             }

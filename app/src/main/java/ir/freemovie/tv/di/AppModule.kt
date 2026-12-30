@@ -48,7 +48,7 @@ val appModule = module {
     single { CacheStore(get()) }
 
     single { UserPreferencesRepository(androidContext()) }
-    single { CatalogRepository(get(), get(), get(), get(), get(), get()) }
+    single { CatalogRepository(get(), get(), get(), get(), get(), get(), get()) }
     single { DownloadRepository(androidContext(), get()) }
     single { RemoteManager(androidContext(), get(), get(), get(), get()) }
     single { TvConnectManager(androidContext(), get(), get(), get()) }

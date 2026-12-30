@@ -18,4 +18,15 @@ class UserPreferencesTest {
         assertFalse(prefs.tviMcpConnected)
         assertEquals(0L, prefs.tviMcpLastSyncAtMs)
     }
+
+    @Test
+    fun preferredQualityIncludes480pAndNormalizes() {
+        assertEquals(listOf("1080p", "720p", "480p", "auto"), PreferredQuality.OPTIONS)
+        assertEquals("480p", PreferredQuality.normalize("480p"))
+        assertEquals("480p", PreferredQuality.normalize(" 480P "))
+        assertEquals("720p", PreferredQuality.normalize("720p"))
+        assertEquals("auto", PreferredQuality.normalize("AUTO"))
+        assertEquals("1080p", PreferredQuality.normalize(null))
+        assertEquals("1080p", PreferredQuality.normalize("unknown"))
+    }
 }

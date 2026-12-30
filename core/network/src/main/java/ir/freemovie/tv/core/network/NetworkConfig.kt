@@ -39,7 +39,7 @@ data class NetworkConfig(
     companion object {
         const val TMDB_BASE_URL = "https://api.themoviedb.org/3/"
         const val TMDB_PROXY_BASE_URL = "https://odd-disk-9903.armin-apple816467.workers.dev/"
-        const val TMDB_DEFAULT_LANGUAGE = "fa-IR"
+        const val TMDB_DEFAULT_LANGUAGE = "en-US"
         const val TMDB_IMAGE_BASE = "https://image.tmdb.org/t/p/"
         const val TMDB_IMAGE_PROXY_BASE = "https://wsrv.nl/?url=image.tmdb.org/t/p/"
         const val DIRECT_LINKS_BASE_URL = "https://winappserver.com/playstore/api/"

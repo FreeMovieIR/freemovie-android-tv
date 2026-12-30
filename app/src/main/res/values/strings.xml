@@ -20,6 +20,8 @@
     <string name="row_now_playing">در حال اکران</string>
     <string name="row_continue_watching">ادامه تماشا</string>
     <string name="row_latest_hero">پیشنهاد ویژه</string>
+    <string name="hero_prev_slide">اسلاید قبلی</string>
+    <string name="hero_next_slide">اسلاید بعدی</string>
     <string name="type_movie">فیلم</string>
     <string name="type_tv">سریال</string>
     <string name="action_details">جزئیات و لینک‌ها</string>
@@ -156,12 +158,15 @@
     <string name="downloads_state_paused">متوقف‌شده</string>
     <string name="downloads_state_done">تکمیل‌شده</string>
     <string name="downloads_state_failed">ناموفق</string>
+    <string name="downloads_quality_unknown">نامشخص</string>
+    <string name="downloads_unknown_title">ویدیوی دانلودی</string>
     <string name="insufficient_storage">فضای کافی نیست</string>
     <string name="download_started">دانلود به صف اضافه شد</string>
 
     <!-- Settings -->
     <string name="settings_title">تنظیمات</string>
     <string name="settings_quality">کیفیت ترجیحی</string>
+    <string name="settings_quality_auto">خودکار</string>
     <string name="settings_autoplay">پخش خودکار قسمت بعد</string>
     <string name="settings_subtitles">نمایش پیش‌فرض زیرنویس</string>
     <string name="settings_wifi_only">دانلود فقط با وای‌فای</string>
@@ -272,4 +277,23 @@
     <string name="interactive_mode_off">تعاملی: خاموش</string>
     <string name="interactive_reset">از ابتدا</string>
     <string name="interactive_reset_done">مسیر و انتخاب‌های فیلم تعاملی بازنشانی شد</string>
+
+    <!-- TVI Platform MCP Integration -->
+    <string name="tvi_title">اتصال به TVI (MCP)</string>
+    <string name="tvi_subtitle">با وارد کردن توکن شخصی خود از tvi.ir می‌توانید واچ‌لیست، علاقه‌مندی‌ها و وضعیت تماشا را همگام کنید.</string>
+    <string name="tvi_token_placeholder">tvi_mcp_…</string>
+    <string name="tvi_connect_test">اتصال و تست</string>
+    <string name="tvi_connecting">در حال اتصال…</string>
+    <string name="tvi_sync_now">همگام‌سازی</string>
+    <string name="tvi_disconnect">قطع اتصال</string>
+    <string name="tvi_show_token">نمایش توکن</string>
+    <string name="tvi_hide_token">مخفی کردن</string>
+    <string name="tvi_status_connected">متصل به tvi.ir</string>
+    <string name="tvi_status_disconnected">متصل نیست</string>
+    <string name="tvi_mark_watched">ثبت دیده‌شده در TVI</string>
+    <string name="tvi_unmark_watched">لغو دیده‌شده در TVI</string>
+    <string name="tvi_add_watchlist">افزودن به واچ‌لیست TVI</string>
+    <string name="tvi_toggle_favorite">علاقه‌مندی TVI</string>
+    <string name="tvi_stats_summary">واچ‌لیست: %1$s · علاقه‌مندی: %2$s</string>
+    <string name="tvi_local_only_hint">توکن فقط روی همین دستگاه ذخیره می‌شود و مستقیم به https://tvi.ir/api/v1/mcp ارسال می‌گردد.</string>
 </resources>
