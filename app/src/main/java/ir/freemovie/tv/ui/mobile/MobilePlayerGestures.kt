@@ -8,7 +8,9 @@ import android.media.AudioManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -17,8 +19,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -95,6 +100,8 @@ private enum class GestureHudKind { BRIGHTNESS, VOLUME, SEEK }
 fun MobilePlayerGestureLayer(
     onToggleControls: () -> Unit,
     onSeekByMs: (Long) -> Unit,
+    locked: Boolean = false,
+    onLockedTap: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -109,6 +116,7 @@ fun MobilePlayerGestureLayer(
     var hudKind by remember { mutableStateOf<GestureHudKind?>(null) }
     var hudFraction by remember { mutableFloatStateOf(0.5f) }
     var hudText by remember { mutableStateOf("") }
+    var hudIsLeftSeek by remember { mutableStateOf(true) }
     var hudEventToken by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(hudEventToken) {
@@ -121,21 +129,29 @@ fun MobilePlayerGestureLayer(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .pointerInput(Unit) {
+            .pointerInput(locked) {
                 detectTapGestures(
-                    onTap = { onToggleControls() },
+                    onTap = {
+                        if (locked) onLockedTap() else onToggleControls()
+                    },
                     onDoubleTap = { offset ->
+                        if (locked) {
+                            onLockedTap()
+                            return@detectTapGestures
+                        }
                         val width = size.width.toFloat().coerceAtLeast(1f)
                         when {
                             offset.x < width * 0.35f -> {
                                 onSeekByMs(-10_000L)
                                 hudKind = GestureHudKind.SEEK
+                                hudIsLeftSeek = true
                                 hudText = "−۱۰ ثانیه"
                                 hudEventToken++
                             }
                             offset.x > width * 0.65f -> {
                                 onSeekByMs(10_000L)
                                 hudKind = GestureHudKind.SEEK
+                                hudIsLeftSeek = false
                                 hudText = "+۱۰ ثانیه"
                                 hudEventToken++
                             }
@@ -144,7 +160,8 @@ fun MobilePlayerGestureLayer(
                     },
                 )
             }
-            .pointerInput(Unit) {
+            .pointerInput(locked) {
+                if (locked) return@pointerInput
                 var isLeftSide = true
                 var startBrightness = 0.5f
                 var startVolume = 0f
@@ -185,17 +202,45 @@ fun MobilePlayerGestureLayer(
                 )
             },
     ) {
+        // Double-tap circular seek ripple indicator (left / right side)
         AnimatedVisibility(
-            visible = hudKind != null,
+            visible = hudKind == GestureHudKind.SEEK,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier
+                .align(if (hudIsLeftSeek) Alignment.CenterStart else Alignment.CenterEnd)
+                .padding(horizontal = 56.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(88.dp)
+                    .clip(CircleShape)
+                    .background(FmColors.GlassStrong)
+                    .border(BorderStroke(1.5.dp, FmColors.Accent.copy(alpha = 0.75f)), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = hudText,
+                    color = FmColors.Accent2,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+
+        // Brightness / Volume glass HUD indicator
+        AnimatedVisibility(
+            visible = hudKind == GestureHudKind.BRIGHTNESS || hudKind == GestureHudKind.VOLUME,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.Center),
         ) {
             Column(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xD9020617))
-                    .padding(horizontal = 22.dp, vertical = 14.dp),
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(FmColors.GlassStrong)
+                    .border(BorderStroke(1.dp, FmColors.Hairline), RoundedCornerShape(16.dp))
+                    .padding(horizontal = 24.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
@@ -204,23 +249,25 @@ fun MobilePlayerGestureLayer(
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                 )
-                if (hudKind == GestureHudKind.BRIGHTNESS || hudKind == GestureHudKind.VOLUME) {
-                    Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(
+                    modifier = Modifier
+                        .width(128.dp)
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(Color(0x45FFFFFF)),
+                ) {
                     Box(
                         modifier = Modifier
-                            .width(120.dp)
-                            .height(5.dp)
+                            .width((128f * hudFraction.coerceIn(0f, 1f)).dp)
+                            .height(6.dp)
                             .clip(RoundedCornerShape(3.dp))
-                            .background(Color(0x66FFFFFF)),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width((120f * hudFraction.coerceIn(0f, 1f)).dp)
-                                .height(5.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(FmColors.Accent),
-                        )
-                    }
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(FmColors.Accent, FmColors.Accent2),
+                                ),
+                            ),
+                    )
                 }
             }
         }

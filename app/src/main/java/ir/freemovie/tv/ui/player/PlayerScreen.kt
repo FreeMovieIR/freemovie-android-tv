@@ -272,6 +272,8 @@ fun PlayerScreen(
 
     // UI visibility state
     var controlsVisible by remember { mutableStateOf(true) }
+    var screenLocked by remember { mutableStateOf(false) }
+    var showUnlockPill by remember { mutableStateOf(false) }
     var activePanel by remember { mutableStateOf(PlayerPanelType.NONE) }
     var lastInteractionMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
@@ -1395,9 +1397,11 @@ fun PlayerScreen(
             modifier = Modifier.fillMaxSize(),
         )
 
-        // Mobile touch & gesture surface (tap toggle, double-tap seek, brightness/volume drag)
+        // Mobile touch & gesture surface (tap toggle, double-tap seek, brightness/volume drag, screen lock)
         if (BuildConfig.IS_MOBILE) {
             MobilePlayerGestureLayer(
+                locked = screenLocked,
+                onLockedTap = { showUnlockPill = !showUnlockPill },
                 onToggleControls = {
                     controlsVisible = !controlsVisible
                     if (controlsVisible) lastInteractionMs = System.currentTimeMillis()
@@ -1411,6 +1415,24 @@ fun PlayerScreen(
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+            if (screenLocked && showUnlockPill) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 20.dp, end = 20.dp),
+                ) {
+                    FmActionButton(
+                        label = "باز کردن قفل",
+                        primary = true,
+                        onClick = {
+                            screenLocked = false
+                            showUnlockPill = false
+                            controlsVisible = true
+                            lastInteractionMs = System.currentTimeMillis()
+                        },
+                    )
+                }
+            }
         }
 
         // Dedicated SubtitleView that only ever renders sanitized embedded cues
@@ -1772,6 +1794,18 @@ fun PlayerScreen(
                         }
                         if (audioBoostDb > 0) {
                             StatusChip(text = stringResource(R.string.player_audio_boost_db, PersianFormatters.formatNumber(audioBoostDb)), accent = true)
+                        }
+                        if (BuildConfig.IS_MOBILE) {
+                            FmActionButton(
+                                label = "قفل صفحه",
+                                primary = false,
+                                onClick = {
+                                    screenLocked = true
+                                    showUnlockPill = true
+                                    controlsVisible = false
+                                    activePanel = PlayerPanelType.NONE
+                                },
+                            )
                         }
                         if (BuildConfig.IS_MOBILE && tvConnState.isConnected && activeUrl.startsWith("http")) {
                             FmActionButton(
@@ -2743,8 +2777,8 @@ private fun PlayerSidePanel(
         modifier = Modifier
             .width(356.dp)
             .fillMaxHeight()
-            .background(Color(0xF5020617))
-            .border(BorderStroke(1.dp, FmColors.Border))
+            .background(FmColors.GlassStrong)
+            .border(BorderStroke(1.dp, FmColors.Hairline))
             .padding(horizontal = 24.dp, vertical = 26.dp)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -2754,7 +2788,7 @@ private fun PlayerSidePanel(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(text = panelTitle, style = MaterialTheme.typography.headlineSmall, color = FmColors.TextPrimary)
+            Text(text = panelTitle, style = MaterialTheme.typography.headlineSmall, color = FmColors.Accent2)
             FmActionButton(label = stringResource(R.string.player_close), onClick = onClose)
         }
         Spacer(modifier = Modifier.height(4.dp))
