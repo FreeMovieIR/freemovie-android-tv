@@ -2,6 +2,9 @@
 
 Direction document for the Android TV / Android Box interface. Derived directly from [freemovieir.github.io](https://freemovieir.github.io/) and held to anti-slop craftsmanship rules.
 
+> **Unified Stitch Design System (TV, Mobile, Web & Extension — EN & Persian RTL):**  
+> [stitch.google.com/projects/7017347033150250975](https://stitch.google.com/projects/7017347033150250975)
+
 ## Identity & Philosophy
 - **Brand**: FreeMovie TV (فیری مووی تی‌وی)
 - **Promise**: Open-source, free forever, zero sign-up, zero ads, zero subscriptions, zero tracking.

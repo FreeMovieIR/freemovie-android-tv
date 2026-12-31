@@ -1683,6 +1683,23 @@ fun PlayerScreen(
             exit = fadeOut(tween(240)),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
+                // Subtle Cinema Ambient Edge Glow (matches Stitch Cinema Player HUD)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    FmColors.Accent.copy(alpha = 0.55f),
+                                    Color.Transparent,
+                                ),
+                            ),
+                        ),
+                )
+
                 // Top Bar
                 Row(
                     modifier = Modifier
@@ -2421,10 +2438,10 @@ private fun PlayerTimeline(
                     Spacer(modifier = Modifier.weight(clampedStart))
                     Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xE60F172A))
-                            .border(1.dp, FmColors.Accent, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xEB0A101E))
+                            .border(1.5.dp, FmColors.Accent, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 12.dp, vertical = 5.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -2483,7 +2500,11 @@ private fun PlayerTimeline(
                                 .fillMaxWidth(progress)
                                 .fillMaxHeight()
                                 .clip(CircleShape)
-                                .background(if (isFocused) FmColors.Accent2 else FmColors.Accent),
+                                .background(
+                                    Brush.horizontalGradient(
+                                        colors = listOf(FmColors.Accent, FmColors.Accent2),
+                                    ),
+                                ),
                         )
                     }
                 }
@@ -2496,10 +2517,10 @@ private fun PlayerTimeline(
                             Spacer(modifier = Modifier.weight(frac))
                             Box(
                                 modifier = Modifier
-                                    .width(3.dp)
-                                    .height(14.dp)
+                                    .size(8.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.92f)),
+                                    .background(Color.White.copy(alpha = 0.95f))
+                                    .border(1.5.dp, FmColors.Background, CircleShape),
                             )
                             Spacer(modifier = Modifier.weight((1f - frac).coerceAtLeast(0.01f)))
                         }

@@ -13,7 +13,7 @@
 [![Platform](https://img.shields.io/badge/Android%20TV-API%2023%E2%80%9334-1e293b.svg?style=flat-square)](specs/001-tv-app/spec.md)
 [![UI](https://img.shields.io/badge/Compose%20for%20TV-Material%203-334155.svg?style=flat-square)](specs/001-tv-app/plan.md)
 
-[**دانلود آخرین نسخه APK**](https://github.com/FreeMovieIR/freemovie-android-tv/releases/latest) · [**اپلیکیشن ریموت گوشی**](https://github.com/FreeMovieIR/freemovie-android-tv-remote) · [**وب‌سایت اصلی**](https://freemovieir.github.io/) · [**مستندات و معماری**](specs/001-tv-app/spec.md)
+[**دانلود آخرین نسخه APK**](https://github.com/FreeMovieIR/freemovie-android-tv/releases/latest) · [**اپلیکیشن ریموت گوشی**](https://github.com/FreeMovieIR/freemovie-android-tv-remote) · [**وب‌سایت اصلی**](https://freemovieir.github.io/) · [**طراحی یکپارچه Stitch**](https://stitch.google.com/projects/7017347033150250975) · [**مستندات و معماری**](specs/001-tv-app/spec.md)
 
 </div>
 

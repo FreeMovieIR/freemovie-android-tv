@@ -20,6 +20,8 @@
 &nbsp;&nbsp;•&nbsp;&nbsp;
 **[📺 نسخه تلویزیون (Android TV)](https://github.com/FreeMovieIR/freemovie-android-tv)**
 &nbsp;&nbsp;•&nbsp;&nbsp;
+**[🎨 طراحی یکپارچه (Stitch)](https://stitch.google.com/projects/7017347033150250975)**
+&nbsp;&nbsp;•&nbsp;&nbsp;
 **[🐞 گزارش باگ و پیشنهاد](https://github.com/FreeMovieIR/freemovie-android-tv/issues)**
 
 </div>
