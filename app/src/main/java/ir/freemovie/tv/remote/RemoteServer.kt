@@ -1,7 +1,11 @@
 package ir.freemovie.tv.remote
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import ir.freemovie.tv.core.database.MyListDao
 import ir.freemovie.tv.core.database.TitleDao
@@ -12,6 +16,7 @@ import ir.freemovie.tv.core.network.AppResult
 import ir.freemovie.tv.data.CatalogRepository
 import ir.freemovie.tv.remote.RemoteSyncMerger.toEntity
 import ir.freemovie.tv.remote.RemoteSyncMerger.toSyncDto
+import ir.freemovie.tv.stremio.StremioAddonRouter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,7 +40,9 @@ class RemoteServer(
     private val myListDao: MyListDao? = null,
     private val titleDao: TitleDao? = null,
     private val tvName: String = "FreeMovie TV",
+    private val stremioAddonEnabled: () -> Boolean = { true },
 ) {
+    private val stremioRouter = StremioAddonRouter(catalogRepository, stremioAddonEnabled)
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -147,6 +154,11 @@ class RemoteServer(
             return HttpResponse.json(200, json.encodeToString(RemoteHealthResponse(name = tvName)))
         }
 
+        // Public read-only Stremio Addon Protocol v3 routes (CORS * enabled, no pairing token required)
+        if (stremioRouter.canHandle(req)) {
+            return stremioRouter.handle(req)
+        }
+
         if (req.method == "POST" && req.path == "/api/v1/pair") {
             if (auth.isLockedOut()) {
                 return HttpResponse.json(429, json.encodeToString(RemotePairResponse(ok = false, error = "too_many_attempts")))
@@ -185,6 +197,8 @@ class RemoteServer(
             req.method == "GET" && req.path == "/api/v1/catalog/links" -> handleLinks(req)
             req.method == "GET" && req.path == "/api/v1/sync/snapshot" -> handleSyncSnapshot()
             req.method == "POST" && req.path == "/api/v1/sync/merge" -> handleSyncMerge(req)
+            req.method == "GET" && req.path == "/api/v1/apps" -> handleGetApps()
+            req.method == "POST" && req.path == "/api/v1/apps/launch" -> handleLaunchApp(req)
             else -> HttpResponse.json(404, json.encodeToString(RemoteErrorResponse(error = "not_found")))
         }
     }
@@ -483,9 +497,110 @@ class RemoteServer(
         out.flush()
     }
 
+    private fun handleGetApps(): HttpResponse {
+        val pm = context.packageManager
+        val leanbackIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER)
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+
+        val leanbackInfos = runCatching {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(leanbackIntent, PackageManager.MATCH_ALL)
+        }.getOrDefault(emptyList())
+
+        val userLauncherInfos = runCatching {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(launcherIntent, PackageManager.MATCH_ALL)
+        }.getOrDefault(emptyList()).filter { info ->
+            val flags = info.activityInfo?.applicationInfo?.flags ?: 0
+            (flags and ApplicationInfo.FLAG_SYSTEM) == 0 || info.activityInfo?.packageName in KNOWN_MEDIA_PACKAGES
+        }
+
+        val apps = (leanbackInfos + userLauncherInfos)
+            .mapNotNull { info ->
+                val pkg = info.activityInfo?.packageName ?: return@mapNotNull null
+                val label = runCatching { info.loadLabel(pm).toString() }.getOrDefault(pkg).ifBlank { pkg }
+                val cat = if (pkg in KNOWN_MEDIA_PACKAGES || looksLikeMediaApp(pkg, label)) "media" else "other"
+                RemoteTvAppDto(packageName = pkg, label = label, category = cat)
+            }
+            .distinctBy { it.packageName }
+            .sortedWith(compareByDescending<RemoteTvAppDto> { it.category == "media" }.thenBy { it.label.lowercase() })
+
+        return HttpResponse.json(200, json.encodeToString(RemoteAppsResponse(ok = true, apps = apps)))
+    }
+
+    private fun handleLaunchApp(req: ParsedHttpRequest): HttpResponse {
+        val body = runCatching { json.decodeFromString<RemoteAppLaunchRequest>(req.body) }.getOrNull()
+            ?: return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_json")))
+
+        val pkg = body.packageName.trim()
+        val deepLink = body.deepLink.trim()
+        val pm = context.packageManager
+
+        val launchIntent: Intent? = when {
+            deepLink.isNotEmpty() -> {
+                val uri = runCatching { Uri.parse(deepLink) }.getOrNull()
+                val scheme = uri?.scheme?.lowercase()
+                if (uri == null || scheme == null || scheme !in ALLOWED_DEEP_LINK_SCHEMES) {
+                    return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "invalid_deep_link")))
+                }
+                Intent(Intent.ACTION_VIEW, uri).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (pkg.isNotEmpty()) setPackage(pkg)
+                }
+            }
+            pkg.isNotEmpty() -> {
+                val resolved = pm.getLeanbackLaunchIntentForPackage(pkg)
+                    ?: pm.getLaunchIntentForPackage(pkg)
+                resolved?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            else -> return HttpResponse.json(400, json.encodeToString(RemoteErrorResponse(error = "missing_target")))
+        }
+
+        if (launchIntent == null) {
+            return HttpResponse.json(404, json.encodeToString(RemoteErrorResponse(error = "app_not_found")))
+        }
+
+        val launched = runCatching {
+            context.startActivity(launchIntent)
+            true
+        }.getOrDefault(false)
+
+        return if (launched) {
+            HttpResponse.json(200, json.encodeToString(RemoteOkResponse(ok = true, message = "launched")))
+        } else {
+            HttpResponse.json(404, json.encodeToString(RemoteErrorResponse(error = "launch_failed")))
+        }
+    }
+
+    private fun looksLikeMediaApp(pkg: String, label: String): Boolean {
+        val hay = "$pkg $label".lowercase()
+        return MEDIA_KEYWORDS.any { hay.contains(it) }
+    }
+
     companion object {
         const val DEFAULT_PORT = 8765
         private val VALID_DPAD_KEYS = setOf("up", "down", "left", "right", "ok", "back", "home", "menu")
         private val VALID_ROUTES = setOf("home", "search", "library", "downloads", "settings", "roulette", "passport")
+        private val ALLOWED_DEEP_LINK_SCHEMES = setOf("http", "https", "aparat", "filimo", "namava", "app", "lenz", "vnd.youtube")
+        private val KNOWN_MEDIA_PACKAGES = setOf(
+            "ir.freemovie.tv",
+            "com.sabaidea.aparat.tv",
+            "com.sabaidea.filimo.tv",
+            "com.shatelland.namava.tv",
+            "ir.filmnet.android.tv",
+            "com.gapfilm.app.tv",
+            "com.lenz.tv",
+            "com.aslmoviez.tv",
+            "tv.telewebion",
+            "com.google.android.youtube.tv",
+            "com.google.android.youtube.tvmusic",
+            "com.google.android.videos",
+            "org.videolan.vlc",
+            "com.mitv.videoplayer",
+        )
+        private val MEDIA_KEYWORDS = listOf(
+            "aparat", "filimo", "namava", "filmnet", "gapfilm", "telewebion",
+            "youtube", "netflix", "plex", "kodi", "vlc", "mpv", "video", "movie", "cinema", "film", "player", "tv",
+        )
     }
 }

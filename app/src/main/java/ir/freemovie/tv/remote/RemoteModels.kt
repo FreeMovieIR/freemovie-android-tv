@@ -287,3 +287,23 @@ data class RemoteSyncMergeRequest(
     val myList: List<RemoteSyncMyListDto> = emptyList(),
     val titles: List<RemoteSyncTitleDto> = emptyList(),
 )
+
+@Serializable
+data class RemoteTvAppDto(
+    val packageName: String,
+    val label: String,
+    val category: String = "other",
+)
+
+@Serializable
+data class RemoteAppsResponse(
+    val ok: Boolean = true,
+    val apps: List<RemoteTvAppDto> = emptyList(),
+    val error: String = "",
+)
+
+@Serializable
+data class RemoteAppLaunchRequest(
+    val packageName: String = "",
+    val deepLink: String = "",
+)

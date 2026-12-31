@@ -296,4 +296,35 @@
     <string name="tvi_toggle_favorite">علاقه‌مندی TVI</string>
     <string name="tvi_stats_summary">واچ‌لیست: %1$s · علاقه‌مندی: %2$s</string>
     <string name="tvi_local_only_hint">توکن فقط روی همین دستگاه ذخیره می‌شود و مستقیم به https://tvi.ir/api/v1/mcp ارسال می‌گردد.</string>
+
+    <!-- Stremio Integration -->
+    <string name="stremio_title">اتصال به Stremio</string>
+    <string name="stremio_subtitle">افزودن افزونه‌های Stremio داخل FreeMovie، ارائه کاتالوگ FreeMovie به Stremio، باز کردن مستقیم عنوان‌ها و همگام‌سازی اختیاری کتابخانه.</string>
+    <string name="stremio_server_title">سرور Addon محلی برای Stremio</string>
+    <string name="stremio_server_enabled">فعال</string>
+    <string name="stremio_server_disabled">غیرفعال</string>
+    <string name="stremio_server_url">آدرس نصب در Stremio: %1$s</string>
+    <string name="stremio_server_stopped">برای فعال شدن Addon محلی، سرور شبکه محلی (ریموت) را روشن کنید.</string>
+    <string name="stremio_addons_title">افزونه‌های نصب‌شده (manifest.json)</string>
+    <string name="stremio_addon_placeholder">https://…/manifest.json یا stremio://…</string>
+    <string name="stremio_addon_add">افزودن افزونه</string>
+    <string name="stremio_addon_empty">هنوز افزونه‌ای اضافه نشده است.</string>
+    <string name="stremio_addon_remove">حذف</string>
+    <string name="stremio_account_title">حساب کاربری Stremio (اختیاری)</string>
+    <string name="stremio_account_connected">متصل: %1$s</string>
+    <string name="stremio_account_connected_no_email">متصل به Stremio</string>
+    <string name="stremio_account_disconnected">متصل نیست</string>
+    <string name="stremio_email_placeholder">ایمیل Stremio</string>
+    <string name="stremio_password_placeholder">رمز عبور (ذخیره نمی‌شود)</string>
+    <string name="stremio_login_button">ورود و همگام‌سازی</string>
+    <string name="stremio_sync_now">همگام‌سازی کتابخانه</string>
+    <string name="stremio_disconnect">قطع اتصال</string>
+    <string name="stremio_library_count">آیتم‌های کتابخانه Stremio: %1$s</string>
+    <string name="stremio_local_only_hint">رمز عبور هرگز ذخیره نمی‌شود؛ فقط authKey و لیست افزونه‌ها به‌صورت محلی روی همین دستگاه نگهداری می‌شوند.</string>
+    <string name="stremio_open_in_app">باز کردن در Stremio</string>
+    <string name="stremio_add_to_library">افزودن به کتابخانه Stremio</string>
+    <string name="stremio_addon_streams_title">استریم‌های افزونه‌های Stremio</string>
+    <string name="stremio_play_stream">پخش</string>
+    <string name="stremio_open_external">باز کردن</string>
+    <string name="stremio_stream_torrent_hint">پخش تورنت مستقیماً در Stremio انجام می‌شود</string>
 </resources>

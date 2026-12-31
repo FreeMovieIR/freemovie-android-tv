@@ -1,5 +1,7 @@
 package ir.freemovie.tv.ui.detail
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -64,11 +68,14 @@ import ir.freemovie.tv.core.designsystem.theme.FmColors
 import ir.freemovie.tv.core.designsystem.theme.LocalCompactLayout
 import ir.freemovie.tv.core.model.CastMember
 import ir.freemovie.tv.core.model.DownloadLink
+import ir.freemovie.tv.core.model.StremioStream
 import ir.freemovie.tv.core.model.Title
 import ir.freemovie.tv.core.model.TitleExtras
 import ir.freemovie.tv.core.model.TitleType
 import ir.freemovie.tv.core.network.AppError
 import ir.freemovie.tv.core.network.AppResult
+import ir.freemovie.tv.core.network.stremio.StremioDeepLink
+import ir.freemovie.tv.core.network.stremio.StremioResult
 import ir.freemovie.tv.core.network.tvi.TviMcpResult
 import ir.freemovie.tv.core.datastore.UserPreferences
 import ir.freemovie.tv.core.datastore.UserPreferencesRepository
@@ -77,6 +84,7 @@ import ir.freemovie.tv.data.DownloadRepository
 import ir.freemovie.tv.data.TitleDetailsBundle
 import ir.freemovie.tv.remote.RemoteQueueItemDto
 import ir.freemovie.tv.remote.TvConnectManager
+import ir.freemovie.tv.stremio.StremioManager
 import ir.freemovie.tv.tvi.TviSyncManager
 import org.koin.compose.koinInject
 import ir.freemovie.tv.ui.cinephile.rememberAmbientColor
@@ -182,8 +190,21 @@ fun DetailScreen(
     val prefsRepository: UserPreferencesRepository = koinInject()
     val prefs by prefsRepository.preferences.collectAsState(initial = UserPreferences())
     val tviSyncManager: TviSyncManager = koinInject()
+    val stremioManager: StremioManager = koinInject()
+    val context = LocalContext.current
     val tviScope = rememberCoroutineScope()
     var tviActionFeedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+    var stremioStreams by remember { mutableStateOf<List<StremioStream>>(emptyList()) }
+    var stremioFeedback by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+
+    val loadedTitle = (state as? DetailUiState.Content)?.bundle?.title
+    LaunchedEffect(loadedTitle?.key, prefs.stremioAddonsJson) {
+        stremioStreams = if (loadedTitle != null) {
+            runCatching { stremioManager.fetchStreamsForTitle(loadedTitle) }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+    }
 
     val heroUrl = (state as? DetailUiState.Content)?.bundle?.title?.let {
         viewModel.imageConfig.backdropUrl(it.backdropPath, "w780")
@@ -402,6 +423,58 @@ fun DetailScreen(
                                         color = if (isErr) FmColors.Error else FmColors.Accent2,
                                     )
                                 }
+
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    FmActionButton(
+                                        label = stringResource(R.string.stremio_open_in_app),
+                                        onClick = {
+                                            val stremioType = if (title.type == TitleType.TV) "series" else "movie"
+                                            val imdbId = title.imdbId?.takeIf { it.startsWith("tt") }
+                                            val appUri = if (imdbId != null) {
+                                                StremioDeepLink.detailUri(stremioType, imdbId)
+                                            } else {
+                                                StremioDeepLink.searchUri(title.titleEn ?: title.title)
+                                            }
+                                            val webUri = if (imdbId != null) {
+                                                StremioDeepLink.webDetailUrl(stremioType, imdbId)
+                                            } else {
+                                                StremioDeepLink.webSearchUrl(title.titleEn ?: title.title)
+                                            }
+                                            val opened = runCatching {
+                                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(appUri)))
+                                            }.isSuccess
+                                            if (!opened) {
+                                                runCatching {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(webUri)))
+                                                }
+                                            }
+                                        },
+                                    )
+                                    if (prefs.stremioConnected && prefs.stremioAuthKey.isNotBlank()) {
+                                        FmActionButton(
+                                            label = stringResource(R.string.stremio_add_to_library),
+                                            onClick = {
+                                                tviScope.launch {
+                                                    val poster = viewModel.imageConfig.posterUrl(title.posterPath)
+                                                    stremioFeedback = when (val r = stremioManager.addToLibrary(title, poster)) {
+                                                        is StremioResult.Success -> r.data to false
+                                                        is StremioResult.Error -> r.message to true
+                                                    }
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                                stremioFeedback?.let { (msg, isErr) ->
+                                    Text(
+                                        text = msg,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (isErr) FmColors.Error else FmColors.Accent2,
+                                    )
+                                }
                             }
                         }
 
@@ -441,6 +514,126 @@ fun DetailScreen(
                                         .clip(RoundedCornerShape(FmSpacing.CardRadius)),
                                 )
                                 InfoBlock(Modifier.weight(1f))
+                            }
+                        }
+                    }
+
+                    if (stremioStreams.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.stremio_addon_streams_title),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = FmColors.TextPrimary,
+                            )
+                        }
+                        items(stremioStreams) { stream ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(FmSpacing.CardRadius))
+                                    .background(FmColors.Surface)
+                                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stream.displayLabel,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = FmColors.TextPrimary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    stream.addonName?.let { addonName ->
+                                        Text(
+                                            text = if (stream.isDirectPlayable) addonName
+                                            else "$addonName · ${stringResource(R.string.stremio_stream_torrent_hint)}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = FmColors.TextMuted,
+                                        )
+                                    }
+                                }
+                                if (stream.isDirectPlayable && !stream.url.isNullOrBlank()) {
+                                    FmActionButton(
+                                        label = stringResource(R.string.stremio_play_stream),
+                                        primary = true,
+                                        onClick = { onPlay(title.key, title.title, stream.url!!, null, null) },
+                                    )
+                                } else {
+                                    val target = stream.externalUrl ?: title.imdbId?.let {
+                                        StremioDeepLink.detailUri(if (title.type == TitleType.TV) "series" else "movie", it)
+                                    }
+                                    if (!target.isNullOrBlank()) {
+                                        FmActionButton(
+                                            label = stringResource(R.string.stremio_open_external),
+                                            onClick = {
+                                                runCatching {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (stremioStreams.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.stremio_addon_streams_title),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = FmColors.TextPrimary,
+                            )
+                        }
+                        items(stremioStreams) { stream ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(FmSpacing.CardRadius))
+                                    .background(FmColors.Surface)
+                                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stream.displayLabel,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = FmColors.TextPrimary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    stream.addonName?.let { addonName ->
+                                        Text(
+                                            text = if (stream.isDirectPlayable) addonName
+                                            else "$addonName · ${stringResource(R.string.stremio_stream_torrent_hint)}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = FmColors.TextMuted,
+                                        )
+                                    }
+                                }
+                                if (stream.isDirectPlayable && !stream.url.isNullOrBlank()) {
+                                    FmActionButton(
+                                        label = stringResource(R.string.stremio_play_stream),
+                                        primary = true,
+                                        onClick = { onPlay(title.key, title.title, stream.url!!, null, null) },
+                                    )
+                                } else {
+                                    val target = stream.externalUrl ?: title.imdbId?.let {
+                                        StremioDeepLink.detailUri(if (title.type == TitleType.TV) "series" else "movie", it)
+                                    }
+                                    if (!target.isNullOrBlank()) {
+                                        FmActionButton(
+                                            label = stringResource(R.string.stremio_open_external),
+                                            onClick = {
+                                                runCatching {
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

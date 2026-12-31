@@ -63,6 +63,12 @@ data class UserPreferences(
     val tviMcpToken: String = "",
     val tviMcpConnected: Boolean = false,
     val tviMcpLastSyncAtMs: Long = 0L,
+    val stremioServerEnabled: Boolean = true,
+    val stremioAddonsJson: String = "[]",
+    val stremioAuthKey: String = "",
+    val stremioEmail: String = "",
+    val stremioConnected: Boolean = false,
+    val stremioLastSyncAtMs: Long = 0L,
 )
 
 private val Context.fmDataStore: DataStore<Preferences> by preferencesDataStore(name = "freemovie_prefs")
@@ -93,6 +99,12 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
         val TVI_MCP_TOKEN = stringPreferencesKey("tviMcpToken")
         val TVI_MCP_CONNECTED = booleanPreferencesKey("tviMcpConnected")
         val TVI_MCP_LAST_SYNC_AT_MS = longPreferencesKey("tviMcpLastSyncAtMs")
+        val STREMIO_SERVER_ENABLED = booleanPreferencesKey("stremioServerEnabled")
+        val STREMIO_ADDONS_JSON = stringPreferencesKey("stremioAddonsJson")
+        val STREMIO_AUTH_KEY = stringPreferencesKey("stremioAuthKey")
+        val STREMIO_EMAIL = stringPreferencesKey("stremioEmail")
+        val STREMIO_CONNECTED = booleanPreferencesKey("stremioConnected")
+        val STREMIO_LAST_SYNC_AT_MS = longPreferencesKey("stremioLastSyncAtMs")
     }
 
     val preferences: Flow<UserPreferences> = dataStore.data.map { prefs ->
@@ -119,6 +131,12 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             tviMcpToken = prefs[Keys.TVI_MCP_TOKEN] ?: "",
             tviMcpConnected = prefs[Keys.TVI_MCP_CONNECTED] ?: false,
             tviMcpLastSyncAtMs = prefs[Keys.TVI_MCP_LAST_SYNC_AT_MS] ?: 0L,
+            stremioServerEnabled = prefs[Keys.STREMIO_SERVER_ENABLED] ?: true,
+            stremioAddonsJson = prefs[Keys.STREMIO_ADDONS_JSON] ?: "[]",
+            stremioAuthKey = prefs[Keys.STREMIO_AUTH_KEY] ?: "",
+            stremioEmail = prefs[Keys.STREMIO_EMAIL] ?: "",
+            stremioConnected = prefs[Keys.STREMIO_CONNECTED] ?: false,
+            stremioLastSyncAtMs = prefs[Keys.STREMIO_LAST_SYNC_AT_MS] ?: 0L,
         )
     }
 
@@ -221,6 +239,39 @@ class UserPreferencesRepository(private val dataStore: DataStore<Preferences>) {
             prefs[Keys.TVI_MCP_TOKEN] = ""
             prefs[Keys.TVI_MCP_CONNECTED] = false
             prefs[Keys.TVI_MCP_LAST_SYNC_AT_MS] = 0L
+        }
+    }
+
+    suspend fun setStremioServerEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.STREMIO_SERVER_ENABLED] = enabled }
+    }
+
+    suspend fun setStremioAddonsJson(json: String) {
+        dataStore.edit { it[Keys.STREMIO_ADDONS_JSON] = json }
+    }
+
+    suspend fun setStremioAccount(
+        authKey: String,
+        email: String,
+        connected: Boolean,
+        lastSyncAtMs: Long? = null,
+    ) {
+        dataStore.edit { prefs ->
+            prefs[Keys.STREMIO_AUTH_KEY] = authKey.trim()
+            prefs[Keys.STREMIO_EMAIL] = email.trim()
+            prefs[Keys.STREMIO_CONNECTED] = connected
+            if (lastSyncAtMs != null) {
+                prefs[Keys.STREMIO_LAST_SYNC_AT_MS] = lastSyncAtMs
+            }
+        }
+    }
+
+    suspend fun clearStremioAccount() {
+        dataStore.edit { prefs ->
+            prefs[Keys.STREMIO_AUTH_KEY] = ""
+            prefs[Keys.STREMIO_EMAIL] = ""
+            prefs[Keys.STREMIO_CONNECTED] = false
+            prefs[Keys.STREMIO_LAST_SYNC_AT_MS] = 0L
         }
     }
 }

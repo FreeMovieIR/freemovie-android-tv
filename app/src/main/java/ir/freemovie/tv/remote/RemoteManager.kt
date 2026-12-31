@@ -29,8 +29,13 @@ class RemoteManager(
         myListDao = myListDao,
         titleDao = titleDao,
         tvName = tvName,
+        stremioAddonEnabled = { prefs.getBoolean(KEY_STREMIO_ENABLED, true) },
     )
     private val nsd = RemoteNsdAdvertiser(context.applicationContext)
+
+    fun setStremioAddonEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_STREMIO_ENABLED, enabled).apply()
+    }
 
     fun startIfEnabled() {
         val enabled = prefs.getBoolean(KEY_ENABLED, true)
@@ -104,5 +109,6 @@ class RemoteManager(
         private const val PREFS_NAME = "freemovie_remote"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_PIN = "pairing_pin"
+        private const val KEY_STREMIO_ENABLED = "stremio_addon_enabled"
     }
 }

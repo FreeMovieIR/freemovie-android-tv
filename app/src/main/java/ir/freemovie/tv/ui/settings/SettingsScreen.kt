@@ -56,6 +56,7 @@ import ir.freemovie.tv.remote.RemoteCommandBus
 import ir.freemovie.tv.remote.RemoteManager
 import ir.freemovie.tv.remote.RemoteQrHelper
 import ir.freemovie.tv.remote.TvConnectManager
+import ir.freemovie.tv.stremio.StremioManager
 import ir.freemovie.tv.tvi.TviSyncManager
 import ir.freemovie.tv.update.AppUpdateManager
 import ir.freemovie.tv.update.UpdateCheckStatus
@@ -69,6 +70,7 @@ fun SettingsScreen(
     tvConnectManager: TvConnectManager = koinInject(),
     updateManager: AppUpdateManager = koinInject(),
     tviSyncManager: TviSyncManager = koinInject(),
+    stremioManager: StremioManager = koinInject(),
     onOpenRemoteIntro: () -> Unit = {},
     onOpenTvConnect: () -> Unit = {},
 ) {
@@ -77,9 +79,17 @@ fun SettingsScreen(
     val tvConnState by tvConnectManager.state.collectAsState()
     val updateState by updateManager.state.collectAsState()
     val tviState by tviSyncManager.state.collectAsState()
+    val stremioState by stremioManager.state.collectAsState()
     val scope = rememberCoroutineScope()
     var tviTokenInput by remember { mutableStateOf("") }
     var showTviToken by remember { mutableStateOf(false) }
+    var stremioAddonInput by remember { mutableStateOf("") }
+    var stremioEmailInput by remember { mutableStateOf("") }
+    var stremioPasswordInput by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) {
+        stremioManager.hydrate()
+    }
 
     LaunchedEffect(prefs.tviMcpToken) {
         if (tviTokenInput.isEmpty() && prefs.tviMcpToken.isNotEmpty()) {
@@ -508,6 +518,281 @@ fun SettingsScreen(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(FmSpacing.CardRadius))
                 .background(FmColors.Surface)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.stremio_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = FmColors.Accent,
+                )
+                val stremioConnected = stremioState.isAccountConnected || prefs.stremioConnected
+                Text(
+                    text = if (stremioConnected) {
+                        val email = stremioState.accountEmail.ifBlank { prefs.stremioEmail }
+                        if (email.isNotBlank()) stringResource(R.string.stremio_account_connected, email)
+                        else stringResource(R.string.stremio_account_connected_no_email)
+                    } else {
+                        stringResource(R.string.stremio_account_disconnected)
+                    },
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (stremioConnected) FmColors.Accent2 else FmColors.TextMuted,
+                )
+            }
+            Text(
+                text = stringResource(R.string.stremio_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = FmColors.TextMuted,
+            )
+
+            // 1) Local Stremio Addon Provider Server
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.stremio_server_title),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = FmColors.TextPrimary,
+                )
+                FmActionButton(
+                    label = stringResource(
+                        if (prefs.stremioServerEnabled) R.string.stremio_server_enabled else R.string.stremio_server_disabled,
+                    ),
+                    primary = prefs.stremioServerEnabled,
+                    onClick = {
+                        val next = !prefs.stremioServerEnabled
+                        remoteManager.setStremioAddonEnabled(next)
+                        scope.launch { prefsRepository.setStremioServerEnabled(next) }
+                    },
+                )
+            }
+            if (remoteStatus.running && remoteStatus.ipAddress.isNotBlank() && prefs.stremioServerEnabled) {
+                val manifestUrl = "http://${remoteStatus.ipAddress}:${remoteStatus.port}/stremio/manifest.json"
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        text = stringResource(R.string.stremio_server_url, manifestUrl),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = FmColors.Accent2,
+                    )
+                }
+            } else if (!remoteStatus.running) {
+                Text(
+                    text = stringResource(R.string.stremio_server_stopped),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FmColors.TextMuted,
+                )
+            }
+
+            // 2) Installed Stremio Addons Client
+            Text(
+                text = stringResource(R.string.stremio_addons_title),
+                style = MaterialTheme.typography.bodyLarge,
+                color = FmColors.TextPrimary,
+            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                BasicTextField(
+                    value = stremioAddonInput,
+                    onValueChange = { stremioAddonInput = it },
+                    singleLine = true,
+                    textStyle = TextStyle(color = FmColors.TextPrimary, fontSize = 14.sp),
+                    cursorBrush = SolidColor(FmColors.Accent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(FmColors.Background)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    decorationBox = { innerTextField ->
+                        if (stremioAddonInput.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.stremio_addon_placeholder),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = FmColors.TextMuted,
+                            )
+                        }
+                        innerTextField()
+                    },
+                )
+            }
+            FmActionButton(
+                label = stringResource(R.string.stremio_addon_add),
+                primary = true,
+                onClick = {
+                    if (!stremioState.isBusy && stremioAddonInput.isNotBlank()) {
+                        scope.launch {
+                            val ok = stremioManager.addAddon(stremioAddonInput)
+                            if (ok) stremioAddonInput = ""
+                        }
+                    }
+                },
+            )
+            if (stremioState.addons.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.stremio_addon_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FmColors.TextMuted,
+                )
+            } else {
+                stremioState.addons.forEach { addon ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(FmColors.Background)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "${addon.name} (v${addon.version})",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = FmColors.TextPrimary,
+                            )
+                            Text(
+                                text = addon.resources.joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = FmColors.TextMuted,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FmActionButton(
+                                label = stringResource(if (addon.enabled) R.string.settings_on else R.string.settings_off),
+                                primary = addon.enabled,
+                                onClick = { scope.launch { stremioManager.toggleAddon(addon.id) } },
+                            )
+                            FmActionButton(
+                                label = stringResource(R.string.stremio_addon_remove),
+                                onClick = { scope.launch { stremioManager.removeAddon(addon.id) } },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 3) Optional Stremio Account Sync
+            Text(
+                text = stringResource(R.string.stremio_account_title),
+                style = MaterialTheme.typography.bodyLarge,
+                color = FmColors.TextPrimary,
+            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    BasicTextField(
+                        value = stremioEmailInput,
+                        onValueChange = { stremioEmailInput = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = FmColors.TextPrimary, fontSize = 14.sp),
+                        cursorBrush = SolidColor(FmColors.Accent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(FmColors.Background)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        decorationBox = { innerTextField ->
+                            if (stremioEmailInput.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.stremio_email_placeholder),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = FmColors.TextMuted,
+                                )
+                            }
+                            innerTextField()
+                        },
+                    )
+                    BasicTextField(
+                        value = stremioPasswordInput,
+                        onValueChange = { stremioPasswordInput = it },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        textStyle = TextStyle(color = FmColors.TextPrimary, fontSize = 14.sp),
+                        cursorBrush = SolidColor(FmColors.Accent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(FmColors.Background)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        decorationBox = { innerTextField ->
+                            if (stremioPasswordInput.isEmpty()) {
+                                Text(
+                                    text = stringResource(R.string.stremio_password_placeholder),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = FmColors.TextMuted,
+                                )
+                            }
+                            innerTextField()
+                        },
+                    )
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FmActionButton(
+                    label = stringResource(R.string.stremio_login_button),
+                    primary = true,
+                    onClick = {
+                        if (!stremioState.isBusy) {
+                            scope.launch {
+                                val ok = stremioManager.loginWithPassword(stremioEmailInput, stremioPasswordInput)
+                                if (ok) stremioPasswordInput = ""
+                            }
+                        }
+                    },
+                )
+                if (prefs.stremioConnected || stremioState.isAccountConnected) {
+                    FmActionButton(
+                        label = stringResource(R.string.stremio_sync_now),
+                        onClick = {
+                            if (!stremioState.isBusy) {
+                                scope.launch { stremioManager.syncLibrary() }
+                            }
+                        },
+                    )
+                    FmActionButton(
+                        label = stringResource(R.string.stremio_disconnect),
+                        onClick = {
+                            scope.launch {
+                                stremioManager.disconnectAccount()
+                                stremioPasswordInput = ""
+                            }
+                        },
+                    )
+                }
+            }
+            stremioState.statusMessage?.let { msg ->
+                Text(
+                    text = msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (stremioState.isError) FmColors.Error else FmColors.Accent2,
+                )
+            }
+            stremioState.libraryCount?.let { count ->
+                Text(
+                    text = stringResource(R.string.stremio_library_count, count.toString()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = FmColors.TextMuted,
+                )
+            }
+            Text(
+                text = stringResource(R.string.stremio_local_only_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = FmColors.TextMuted,
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(FmSpacing.CardRadius))
+                .background(FmColors.Surface)
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -615,7 +900,7 @@ private fun MetadataLanguageCard(
         Text(
             text = "پیش‌فرض انگلیسی است؛ با انتخاب فارسی عنوان و پوستر فارسی بارگذاری می‌شود.",
             style = MaterialTheme.typography.bodySmall,
-            color = FmColors.TextSecondary,
+            color = FmColors.TextMuted,
         )
         Row(
             horizontalArrangement = Arrangement.spacedBy(10.dp),

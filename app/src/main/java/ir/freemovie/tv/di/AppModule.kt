@@ -6,11 +6,14 @@ import ir.freemovie.tv.core.database.FreeMovieDatabase
 import ir.freemovie.tv.core.datastore.UserPreferencesRepository
 import ir.freemovie.tv.core.network.NetworkConfig
 import ir.freemovie.tv.core.network.NetworkFactory
+import ir.freemovie.tv.core.network.stremio.StremioAddonClient
+import ir.freemovie.tv.core.network.stremio.StremioApiClient
 import ir.freemovie.tv.core.network.tvi.TviMcpClient
 import ir.freemovie.tv.data.CatalogRepository
 import ir.freemovie.tv.data.DownloadRepository
 import ir.freemovie.tv.remote.RemoteManager
 import ir.freemovie.tv.remote.TvConnectManager
+import ir.freemovie.tv.stremio.StremioManager
 import ir.freemovie.tv.tvi.TviSyncManager
 import ir.freemovie.tv.ui.cinephile.PassportViewModel
 import ir.freemovie.tv.ui.cinephile.RouletteViewModel
@@ -36,6 +39,8 @@ val appModule = module {
     single { NetworkFactory.createTmdbApi(get(), get()) }
     single { NetworkFactory.createDirectLinksApi(get(), get()) }
     single { TviMcpClient(get()) }
+    single { StremioAddonClient(get()) }
+    single { StremioApiClient(get()) }
 
     single { FreeMovieDatabase.create(androidContext()) }
     single { get<FreeMovieDatabase>().cacheDao() }
@@ -54,6 +59,7 @@ val appModule = module {
     single { TvConnectManager(androidContext(), get(), get(), get()) }
     single { AppUpdateManager(androidContext(), get(), get()) }
     single { TviSyncManager(get(), get()) }
+    single { StremioManager(get(), get(), get()) }
 
     viewModel { HomeViewModel(get(), get()) }
     viewModel { SearchViewModel(get(), get()) }
